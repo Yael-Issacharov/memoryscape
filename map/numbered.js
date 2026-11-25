@@ -1,0 +1,39 @@
+/* Memoryscape v4 — NUMBERED CIRCLES + KEY, shared by atlas / blocks / grid (Yael 24/11: "use the numbered circles in the
+   previous 2 options as well instead of the black squares"). Each memory square becomes a white circle with a fine black
+   ring and its number; places run north → south, a place's memories numbered consecutively (Hatikva 22–25). The numbers
+   are keyed in a 3-column list under the title, as in the atlas reference. */
+(function(){
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .mem{width:12px!important;height:12px!important;border-radius:50%;background:#fff!important;outline:none!important;border:.75px solid #111;
+      display:grid!important;place-items:center;overflow:visible!important}
+    .mem img{display:none!important}
+    .mem::after{content:attr(data-n);font:500 6.5px/1 Inter, system-ui, sans-serif;color:#111;letter-spacing:0}
+    .atlas-key{display:grid;grid-template-columns:repeat(3, 1fr);gap:3px 12px;margin-top:16px;font-size:8.5px;line-height:1.25;letter-spacing:0;color:#111}
+    .atlas-key span{display:grid;grid-template-columns:auto 1fr;gap:6px}
+    .atlas-key b{font-weight:500}
+    .dot{border-radius:50%;background:#fff!important;border:1px solid #111;outline:none!important}
+    .mem.mem-addr{width:8px!important;height:8px!important;border:1px solid #111;background:#fff!important}
+    .mem.mem-addr::after{content:none}
+  </style>`);
+  addEventListener('load', () => {
+    // numbered circles: places north → south, a place's memories numbered consecutively
+    const all = typeof markers !== 'undefined' ? markers : [], ADDR = window.ADDR_MEM || new Set();
+    // Yael's own homes (24/11): a small empty white circle — no number, no card, not in the key
+    for(const mk of all) if(ADDR.has(mk.memId)){ const el = mk.getElement() && mk.getElement().querySelector('.mem'); if(el) el.classList.add('mem-addr'); mk.off('click'); }
+    const ms = all.filter(mk => !ADDR.has(mk.memId));
+    const NAME = pl => (typeof PLACE_EN !== 'undefined' && PLACE_EN[pl]) || PLACES[pl].name;
+    // Yael 24/11: "keep the remaining memories' numbers as they are, don't renumber" → numbers are FIXED (window.MEM_NUM,
+    // the order as it stood on 24/11); a memory without a fixed number (none today) falls back to north → south after them
+    const FIX = window.MEM_NUM || {};
+    let next = Math.max(0, ...Object.values(FIX));
+    const auto = ms.filter(mk => !FIX[mk.memId]).sort((a, b) => PLACES[MEM[b.memId].place].ll[0] - PLACES[MEM[a.memId].place].ll[0]);
+    const num = {}; for(const mk of ms) num[mk.memId] = FIX[mk.memId] || 0; for(const mk of auto) num[mk.memId] = ++next;
+    for(const mk of ms){ const el = mk.getElement() && mk.getElement().querySelector('.mem'); if(el) el.dataset.n = num[mk.memId]; }
+    // key: one line per place, its numbers as ranges (Hatikva: 15, 23–25)
+    const byPlace = {}; for(const mk of ms){ const pl = MEM[mk.memId].place; (byPlace[pl] = byPlace[pl] || []).push(num[mk.memId]); }
+    const ranges = ns => { ns.sort((a, b) => a - b); const out = []; for(let i = 0; i < ns.length; i++){ let j = i; while(j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(i === j ? '' + ns[i] : ns[i] + '–' + ns[j]); i = j; } return out.join(', '); };
+    const key = Object.entries(byPlace).sort((a, b) => Math.min(...a[1]) - Math.min(...b[1])).map(([pl, ns]) => `<span><b>${ranges(ns)}</b>${NAME(pl)}</span>`);
+    const t = document.querySelector('.v4-title');
+    if(t) t.insertAdjacentHTML('beforeend', `<div class="atlas-key">${key.join('')}</div>`);
+  });
+})();

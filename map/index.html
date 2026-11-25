@@ -1,0 +1,1153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai">
+<title>Intergenerational Map of Tel-Aviv </title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+/* Memoryscape v3 (12/11) — the memories on a map of Israel. Behaves like Google Maps: drag, zoom, place chips on top,
+   a layers button bottom-left. Default layer = "white map"; themes 1–4 + colour are drawn ON the map as areas around each place.
+   v1 (../) and v2 (../v2/) are kept as they were. */
+@font-face{font-family:"Inter";src:url(../fonts/inter-latin-400.woff2) format("woff2");font-weight:400;font-display:block}
+@font-face{font-family:"Noto Sans Hebrew";src:url(../fonts/noto-sans-hebrew-400.woff2) format("woff2");font-weight:400;font-display:block;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+:root{--fs:10.5px;--ls:.05em;   /* one type size for everything on screen (Yael 12/11) */
+  --bg:#f7f7f7;--ink:#000;--line:rgba(0,0,0,.2);--panel:#fff;--ease:cubic-bezier(.72,0,.18,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);overflow:hidden}
+body{font-family:"Inter","Noto Sans Hebrew",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit}
+.caps{font-size:var(--fs);letter-spacing:var(--ls);text-transform:uppercase;line-height:1}
+
+#map{position:fixed;inset:0;background:#fff}
+/* the "white map": greyscale, high-key, so roads read as thin lines on white */
+.tiles-named{filter:var(--map-filter)}
+.tiles-bare{filter:var(--bare-filter)}
+.leaflet-container{font-family:inherit;background:#fff}
+.leaflet-control-attribution{font-size:var(--fs)!important;font-size:var(--fs);background:rgba(255,255,255,.75)!important}
+.leaflet-control-zoom{border:0!important;box-shadow:none!important}
+.leaflet-control-zoom a{font-size:var(--fs)!important;width:36px!important;height:36px!important;line-height:34px!important;border:1px solid var(--ink)!important;border-radius:0!important;color:var(--ink)!important;font-weight:400}
+.leaflet-control-zoom a+a{border-top:0!important}
+
+/* top-right: title + version switch (same type as the site) */
+.brand{position:fixed;top:24px;right:24px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;gap:12px;pointer-events:none}
+.brand h1{font-weight:400;font-size:var(--fs);letter-spacing:.08em;text-transform:uppercase;line-height:1.3;direction:ltr;text-align:right;background:var(--panel);padding:6px 10px 4px;pointer-events:auto}
+.brand nav{display:flex;gap:18px;direction:ltr;background:var(--panel);padding:6px 10px;pointer-events:auto}
+.brand nav a{text-decoration:none;direction:rtl}
+.brand nav a[aria-current="page"],.brand nav a:hover{text-decoration:underline;text-underline-position:from-font}
+
+/* top: place chips, like Google's category chips — they fly the map to an area */
+.chips{position:fixed;top:24px;left:24px;z-index:1000;display:flex;gap:8px;direction:rtl;flex-wrap:wrap;max-width:calc(100vw - 420px)}
+.chip{background:var(--panel);border:1px solid var(--ink);padding:8px 14px;font-size:var(--fs);letter-spacing:.6px;white-space:nowrap}
+.chip:hover,.chip[aria-pressed="true"]{background:var(--ink);color:#fff}
+
+/* memory markers: the photo itself, pinned to its place */
+/* memory markers: a small square dot at the place; hovering opens it into the photo (Yael 12/11 — at first glance you see only the layers) */
+.mem{position:absolute;left:50%;top:50%;width:10px;height:10px;transform:translate(-50%,-50%);background:var(--ink);outline:1.5px solid #fff;
+  transition:width 320ms var(--ease),height 320ms var(--ease),background-color 200ms ease;cursor:pointer}
+.mem img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity 220ms ease}
+.mem-icon:hover .mem,.mem-icon:focus-visible .mem{width:84px;height:84px;background:#fff}
+.mem-icon:hover .mem img,.mem-icon:focus-visible .mem img{opacity:1;transition-delay:80ms}
+.mem-label{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font-size:var(--fs);letter-spacing:var(--ls);white-space:nowrap;background:var(--panel);padding:2px 5px;direction:rtl;
+  opacity:0;pointer-events:none;transition:opacity 200ms ease}
+.mem-icon:hover .mem-label,.mem-icon:focus-visible .mem-label{opacity:1}
+.mem-icon:hover{z-index:2000!important}
+.leaflet-marker-icon.mem-icon{background:none;border:0}
+/* the place pin without a memory (מגדל שלום) */
+.dot{width:6px;height:6px;background:var(--ink);outline:1.5px solid #fff}   /* place with no memory: a smaller square */
+
+/* unplaced memories: a side tray, like a "saved" list */
+.tray{position:fixed;right:24px;top:150px;z-index:1000;background:var(--panel);border:1px solid var(--ink);padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.tray .lbl{font-size:var(--fs);letter-spacing:.6px;direction:rtl;writing-mode:horizontal-tb;white-space:nowrap}
+.tray button{width:56px;height:56px;display:block}
+.tray{display:grid;grid-template-columns:repeat(2,48px);justify-items:center}   /* 6 unplaced memories since 15/11: two columns */
+.tray .lbl{grid-column:1/-1}
+.tray button{width:48px;height:48px}
+.tray img{width:100%;height:100%;object-fit:cover;display:block;outline:1px solid var(--line)}
+
+/* bottom-left: the layers picker (Google's "שכבות") */
+.layers{position:fixed;left:24px;bottom:28px;z-index:1000;display:flex;align-items:flex-end;gap:10px;direction:ltr}
+.layers .panel{position:absolute;left:94px;bottom:0;z-index:2}   /* opens BESIDE the square (84px + 10px gap), bottoms aligned — Yael 12/11 */
+.layers.open .legend{opacity:0;pointer-events:none}   /* the legend steps aside while the menu is open */
+.legend{transition:opacity 150ms ease}
+.layer-btn{width:84px;height:84px;position:relative;border:2px solid #fff;outline:1px solid var(--ink);overflow:hidden;background:#fff}
+.layer-btn .pv{position:absolute;inset:0}
+.layer-btn span{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.72);color:#fff;font-size:var(--fs);letter-spacing:.6px;padding:4px 0;text-align:center;direction:rtl}
+.panel{display:flex;gap:6px;background:var(--panel);border:1px solid var(--ink);padding:10px;opacity:0;transform:translateX(-8px);pointer-events:none;transition:opacity 200ms ease,transform 260ms var(--ease)}
+.layers.open .panel{opacity:1;transform:none;pointer-events:auto}   /* click-only: שכבות opens AND closes it (Yael 12/11) */
+.opt{display:flex;flex-direction:column;align-items:center;gap:6px;width:68px}
+.opt .pv{width:54px;height:54px;border:1px solid var(--line);position:relative;overflow:hidden;background:#fff}
+.opt[aria-pressed="true"] .pv{outline:2px solid var(--ink);outline-offset:2px}
+.opt[aria-pressed="true"] .t{text-decoration:underline;text-underline-position:from-font}
+.opt .t{font-size:var(--fs);letter-spacing:.4px;direction:rtl;white-space:nowrap}
+.opt:focus-visible .pv,.layer-btn:focus-visible,.chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* preview fills (shared by the picker, the legend and the map areas' CSS twins) */
+.pv.dash,.sw.dash{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='12'%3E%3Crect width='6.5' height='1' fill='%23000' fill-opacity='.55'/%3E%3C/svg%3E")}
+.pv.dots,.sw.dots{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Ccircle cx='1' cy='1' r='.8' fill='%23000' fill-opacity='.6'/%3E%3C/svg%3E")}
+.pv.diag,.sw.diag{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7.5'%3E%3Cpath d='M0 .2L5 3.8' stroke='%23000' stroke-opacity='.8' stroke-width='.8'/%3E%3C/svg%3E")}
+.pv.split{display:grid;grid-template-columns:1fr 1fr}
+.pv img{width:100%;height:100%;object-fit:cover;display:block}
+.pv.stripes{display:flex;flex-direction:column}
+.pv.stripes i{flex:1}
+.pv.map{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54'%3E%3Cpath d='M0 14C18 12 30 22 54 18M10 0C14 20 8 34 16 54M34 0L40 54M0 38C20 34 34 42 54 36' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3Cpath d='M0 26H54M24 0V54' stroke='%23000' stroke-opacity='.25'/%3E%3C/svg%3E")}
+
+/* legend above the picker, like the traffic legend */
+.legend{position:static;background:var(--panel);border:1px solid var(--ink);padding:10px 12px;display:none;gap:16px;direction:rtl;align-items:center;font-size:var(--fs);letter-spacing:.5px}
+.legend.on{display:flex}
+.legend .it{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.sw{width:34px;height:20px;border:1px solid var(--line);display:inline-block;flex:none}
+.ramp{display:flex;flex-direction:column;gap:4px}
+.wr{display:flex;direction:rtl}   /* light (right) → dark (left), read like the Hebrew */
+.wr i{width:14px;height:12px;display:block;opacity:.75;mix-blend-mode:multiply}
+.legend .more{opacity:.7}
+.heat{position:absolute;left:0;top:0;pointer-events:none}
+/* theme 2 sits on clean paper: the label-free base map fades to a whisper of coast and streets (Yael 15/11) */
+body.paper .tiles-bare{opacity:.22;transition:opacity 500ms ease}
+body.paper.lines .tiles-bare{opacity:0}
+.tiles-bare{transition:opacity 500ms ease}
+
+/* map areas drawn by the themes */
+.area{transition:opacity 400ms ease}
+
+[hidden]{display:none!important}
+
+/* bottom centre: the timeline — past (right) to present (left), like reading Hebrew */
+.timeline{position:fixed;right:var(--tl-right,64px);bottom:var(--tl-bottom,28px);z-index:1000;background:var(--panel);border:1px solid var(--ink);
+  padding:5px 8px 4px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:3px 8px;direction:rtl;width:440px}   /* docked to the zoom buttons; wide enough for every decade as a button */
+.timeline .end{font-size:var(--fs);letter-spacing:.6px;white-space:nowrap}
+.timeline input{width:100%;direction:rtl;-webkit-appearance:none;appearance:none;background:none;height:14px;margin:0;cursor:pointer}
+/* square handle instead of the round one (Yael 12/11) — matches the square memory markers */
+.timeline input::-webkit-slider-runnable-track{height:3px;background:var(--ink)}
+.timeline input::-moz-range-track{height:3px;background:var(--ink)}
+.timeline input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:12px;height:12px;border-radius:0;background:var(--ink);margin-top:-4.5px;border:0}
+.timeline input::-moz-range-thumb{width:12px;height:12px;border-radius:0;background:var(--ink);border:0}
+.timeline input:focus-visible{outline:1px solid var(--ink);outline-offset:3px}
+.timeline .ticks button{position:absolute;top:0;transform:translateX(50%);white-space:nowrap;padding:2px 0;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer}
+.timeline .ticks button:hover,.timeline .ticks button[aria-pressed="true"]{color:var(--ink);text-decoration:underline;text-underline-position:from-font}
+.timeline .ticks button:focus-visible{outline:1px solid var(--ink);outline-offset:2px}
+.timeline .ticks{grid-column:2;position:relative;height:1.6em;padding:0 2px;font-size:var(--fs);letter-spacing:.4px;color:rgba(0,0,0,.55);font-variant-numeric:tabular-nums;direction:rtl}
+.mem-icon{transition:opacity 400ms ease}
+.mem-icon.later{opacity:0;pointer-events:none}
+
+/* fullscreen photo */
+/* a memory opens in a FRAME AT THE SIDE of the screen, the map stays visible (Yael 15/11 — was a fullscreen popup) */
+#lb{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:2000;background:var(--panel);border-left:1px solid var(--ink);
+  display:flex;flex-direction:column;gap:18px;padding:64px 24px 24px;overflow-y:auto;scrollbar-width:thin;
+  transform:translateX(100%);transition:transform 450ms var(--ease);visibility:hidden}
+#lb.on{transform:none;visibility:visible}
+#lb img{width:100%;height:auto;max-height:52vh;object-fit:contain;object-position:right top;display:block}
+#lb .cap{direction:rtl;display:flex;flex-direction:column;gap:10px;text-align:right}
+#lb .cap .where{font-size:var(--fs);letter-spacing:var(--ls)}
+#lb .cap .what{font-size:var(--fs);line-height:1.75;white-space:pre-line;margin:0}   /* his line breaks are kept; the frame scrolls */
+#lb .x{position:absolute;top:20px;left:20px;width:32px;height:32px;display:grid;place-items:center}
+@media (max-width:760px){ #lb{top:auto;width:100vw;height:72vh;border-left:0;border-top:1px solid var(--ink);transform:translateY(100%)} }
+
+@media (max-width:760px){
+  .brand h1{font-size:var(--fs)}
+  .chips{top:auto;bottom:130px;left:16px;max-width:calc(100vw - 32px)}
+  .tray{top:auto;bottom:28px;right:16px;transform:none;flex-direction:row}
+  .layers{left:16px}
+  .timeline{right:64px;bottom:28px;width:min(440px,calc(100vw - 96px))}
+}
+@media (max-width:760px){.tray{grid-template-columns:repeat(6,40px)}.tray button{width:40px;height:40px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ════ v4 — the wireframe interface (Figma 20:6, Yael 22/11). Values are the frame's own: Inter Regular, 1.4 line height,
+   1% tracking, cards white / 1px #e0e0e0 / radius 8, 48px from the top and bottom edges, flush to the left edge. ════ */
+.brand,.chips,.tray,.timeline,.layers,#lb,.leaflet-control-zoom{display:none!important}
+.v4{font-family:"Inter",system-ui,sans-serif;font-weight:400;line-height:1.4;color:#000;-webkit-font-smoothing:antialiased}
+.v4.up,.v4 .up{text-transform:uppercase}
+/* the UI is the frame itself: a 1441×836 stage scaled to the window (k = min(vw/1441, vh/836)), stretched to fill so the
+   cards keep the frame's proportion to the map on any screen (Yael 22/11: "not the same proportions as the Figma") */
+/* one margin on every side (Yael 22/11: "equal distance from the sides, everything always above the fold") */
+.v4-stage{--edge:40px;position:fixed;left:0;top:0;width:1441px;height:836px;transform-origin:0 0;z-index:1000;pointer-events:none}
+.v4-stage>*{pointer-events:auto}
+body.paper .tiles-bare{opacity:1!important;filter:none!important}   /* watercolour: the base is restyled in WC_RESTYLE (sea light blue, the rest a faint underdrawing) */   /* the frame shows the sea as light grey and the streets faintly */
+.v4 .card{background:#fff;border:1px solid #e0e0e0;border-radius:8px}
+.v4-left{position:absolute;left:var(--edge);top:var(--edge);bottom:var(--edge);width:391px;display:flex;flex-direction:column;gap:16px;pointer-events:none}
+.v4-left>*{pointer-events:auto}
+.v4-title{padding:12px 17px;font-size:24px;letter-spacing:.24px;flex:none}
+.v4-title h1{font:inherit;margin:0;width:263px}
+/* memory card: opens on a square, ✕ closes it */
+.v4-mem{padding:16px;display:none;flex-direction:column;gap:20px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+.v4-mem.on{display:flex}
+.v4-img{position:relative;flex:none;border-radius:6px;overflow:hidden;background:#d9d9d9;height:189px}
+.v4-img img{width:100%;height:100%;object-fit:cover;display:block}
+.v4-x{position:absolute;left:9px;top:12px;width:24px;height:24px;padding:0;border:0;background:none;cursor:pointer}
+.v4-x img{width:24px;height:24px;display:block}
+.v4-img.photo .v4-x{background:rgba(255,255,255,.85);border-radius:4px;left:6px;top:6px;width:30px;height:30px;display:grid;place-items:center}
+.v4-info{display:flex;flex-direction:column;gap:24px}
+.v4-meta{display:flex;flex-direction:column;gap:8px}
+.v4-when{display:flex;gap:15px;align-items:center;font-size:14px;letter-spacing:.14px}
+.v4-when i{width:5px;height:5px;background:#d9d9d9;flex:none}
+.v4-row{display:flex;gap:12px;align-items:flex-start;width:365px}
+.v4-row>span{font-size:12px;letter-spacing:.12px;color:#2f2f2f;width:82px;flex:none;padding-top:1.5px}
+.v4-row>div{display:flex;flex-wrap:wrap;gap:4px 15px;font-size:14px;letter-spacing:.14px;flex:1}
+.v4-row[hidden]{display:none}
+.v4-text{font-size:15px;letter-spacing:.15px;color:#2f2f2f;white-space:pre-line;margin:0}
+/* timeline card: the ticks are the years that hold memories (time is relative: crowded years bunch up, empty decades stay
+   empty); the bold bar is the chosen year; the year number counts toward it while you drag */
+.v4-time{position:relative;height:80px;flex:none;margin-top:auto;overflow:hidden;touch-action:none;cursor:ew-resize;user-select:none}
+.v4-year{position:absolute;left:11px;top:4px;font-size:15px;letter-spacing:.15px;font-variant-numeric:tabular-nums}
+.v4-time .sep{position:absolute;left:0;right:0;top:28px;height:1px;background:#e0e0e0}
+.v4-time .base{position:absolute;left:0;right:0;top:55px;height:1px;background:#000}
+.v4-time .tick{position:absolute;top:46px;width:1px;height:20px;background:#000;transform:translateX(-.5px)}
+.v4-time .now{position:absolute;top:42px;width:4px;height:28px;background:#000;transform:translateX(-2px);transition:left 60ms linear}
+.v4-time:focus-visible{outline:2px solid #000;outline-offset:2px}
+/* right column */
+.v4-nav{position:absolute;top:var(--edge);right:var(--edge);width:253px;height:68px;background:#d9d9d9;border-radius:8px;
+  display:flex;align-items:center;gap:23px;padding:0 22px;font-size:12px;letter-spacing:.12px}
+.v4-nav a{color:#000;text-decoration:none}
+.v4-nav a[aria-current="page"],.v4-nav a:hover{text-decoration:underline;text-underline-position:from-font}
+.v4-legend{position:absolute;bottom:var(--edge);right:var(--edge);width:253px;height:101px;background:#fff;border:1px solid #e0e0e0;border-radius:8px;
+  display:flex;flex-direction:column;gap:12px;padding:11px 10px 9px 15px;font-size:12px;letter-spacing:.12px}
+.v4-legend .r{display:flex;gap:20px;align-items:center;height:17px}
+.v4-legend .r span{width:52px}
+.v4-legend .bars{position:relative;width:156px;height:16px}
+.v4-legend .bars i{position:absolute;top:0;height:16px}
+@media (max-width:760px){                  /* phones: same 16px on every side, nothing hidden, nothing below the fold */
+  .v4-stage{--edge:16px}
+  .v4-left{width:auto;right:var(--edge);gap:10px}
+  .v4-title{font-size:16px;padding:10px 14px} .v4-title h1{width:auto}
+  .v4-mem{max-height:46vh} .v4-img{height:150px} .v4-row{width:auto} .v4-text{font-size:14px}
+  .v4-nav{top:auto;bottom:calc(var(--edge) + 92px);left:var(--edge);right:auto;width:auto;height:38px;padding:0 14px}
+  .v4-legend{bottom:calc(var(--edge) + 140px);width:auto;height:auto;gap:6px;padding:8px 10px;transform-origin:100% 100%;transform:scale(.72)}
+}
+
+/* ════ round 11 interface (Yael 23/11, the "Aspects" poster): white, borderless, square, medium grotesque, sentence case ════ */
+.v4{font-family:"Inter",system-ui,sans-serif;font-weight:500;letter-spacing:-.011em;color:#111}
+.v4.up,.v4 .up{text-transform:none}
+.v4 .card{border:0!important;border-radius:0!important;box-shadow:none}
+.v4-left{gap:12px}
+.v4-title{padding:22px 26px 24px;font-size:22px;line-height:1.15;letter-spacing:-.02em}
+.v4-title h1{width:auto}
+.v4-mem{padding:26px;gap:22px}
+.v4-img{border-radius:0}
+.v4-img.photo .v4-x{border-radius:0;background:#fff}
+.v4-when{font-size:15px;letter-spacing:-.01em;gap:10px}
+.v4-when i{width:4px;height:4px;background:#111;border-radius:0}
+.v4-row>span{font-size:13px;color:#8a8a8a;font-weight:500;letter-spacing:0;text-transform:none}
+.v4-row>div{font-size:15px}
+.v4-text{font-size:15px;line-height:1.45;color:#111;font-weight:400}
+.v4-time{height:84px}
+.v4-year{left:26px;top:18px;font-size:15px;font-variant-numeric:tabular-nums}
+.v4-time .sep{display:none}
+.v4-time .base{left:26px;right:26px;top:58px;background:#111}
+.v4-time .tick{top:52px;height:12px;background:#111}
+.v4-time .now{top:46px;height:24px;width:3px}
+.v4-nav{background:#fff!important;border-radius:0!important;height:auto;padding:22px 26px;gap:22px;font-size:15px;letter-spacing:-.01em}
+.v4-nav a{color:#111;text-decoration:none!important}
+.v4-nav a:not([aria-current]){color:#9a9a9a}
+.v4-nav a:not([aria-current]):hover{color:#111}
+.v4-legend{border:0!important;border-radius:0!important;height:auto;padding:22px 26px;gap:12px;font-size:15px;letter-spacing:-.01em}
+.v4-legend .r{height:auto;gap:18px}
+.v4-legend .r span{width:56px}
+.v4-legend .bars{height:10px} .v4-legend .bars i{height:10px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<!-- ════ v4 interface (Figma 20:6) ════ -->
+<div class="v4-stage" id="v4stage">
+<div class="v4 v4-left">
+  <div class="card v4-title up" data-node="20:250"><h1>Intergenerational<br>map of Tel-Aviv</h1></div>
+  <section class="card v4-mem" id="v4mem" data-node="20:253" aria-label="Memory" aria-live="polite">
+    <div class="v4-img" id="v4img"><img id="v4photo" alt=""><button class="v4-x" id="v4x" aria-label="Close"><img src="x.svg" alt=""></button></div>
+    <div class="v4-info">
+      <div class="v4-meta">
+        <div class="v4-when up"><span id="v4yr"></span><i></i><span id="v4place"></span></div>
+        <div class="v4-row up" id="v4inrow"><span>In the image</span><div id="v4in"></div></div>
+        <div class="v4-row up" id="v4byrow"><span>Shot by</span><div id="v4by"></div></div>
+      </div>
+      <p class="v4-text" id="v4text" dir="auto"></p>
+    </div>
+  </section>
+  <div class="card v4-time" id="v4time" data-node="20:278" role="slider" tabindex="0" aria-label="Year">
+    <span class="v4-year" id="v4year"></span><div class="sep"></div><div class="base"></div><div id="v4ticks"></div><div class="now" id="v4now"></div>
+  </div>
+</div>
+<nav class="v4 v4-nav up" data-node="20:298" aria-label="Pages"><a href="index.html" aria-current="page">Map</a><a href="about.html">About the project</a></nav>
+<div class="v4 v4-legend up" data-node="20:302" aria-label="Whose memory">
+  <div class="r"><span>Rashi</span><div class="bars" data-fam="gp"></div></div>
+  <div class="r"><span>Iftach</span><div class="bars" data-fam="dash"></div></div>
+  <div class="r"><span>Yael</span><div class="bars" data-fam="diag"></div></div>
+</div>
+</div>
+
+<header class="brand">
+  <h1>intergenerational map<br>of tel aviv</h1>
+  <nav class="caps" aria-label="about"><a href="about.html">about</a></nav>   <!-- 15/11: no links to v1/v2 any more (Yael) -->
+</header>
+
+<nav class="chips" aria-label="אזורים">
+  <button class="chip" data-go="ta" aria-pressed="true">גוש דן</button>
+  <button class="chip" data-go="haifa">חיפה</button>
+  <button class="chip" data-go="israel">ישראל</button>
+  <button class="chip" data-go="berlin">ברלין</button>
+  <button class="chip" data-go="khiva">חיווה</button>
+</nav>
+
+<aside class="tray" aria-label="זיכרונות בלי מקום"><span class="lbl">בלי מקום</span></aside>
+
+
+<div class="timeline" role="group" aria-label="ציר זמן">
+  <span class="end">עבר</span>
+  <input type="range" id="year" step="1" aria-label="שנה">
+  <span class="end">הווה</span>
+  <div class="ticks" id="ticks"></div>
+</div>
+
+<div class="layers" id="layers">
+  <button class="layer-btn" id="layerBtn" aria-label="שכבות" aria-expanded="false"><div class="pv" id="layerBtnPv"></div><span>שכבות</span></button>
+  <div class="panel" id="panel" role="group" aria-label="שכבות"></div>
+  <div class="legend" id="legend"></div>
+</div>
+
+<div id="lb" role="dialog" aria-modal="false" aria-label="תמונה">
+  <button class="x" id="lbx" aria-label="סגירה"><svg viewBox="0 0 22 22" width="22" height="22" fill="none" stroke="#000" stroke-width="1.4"><path d="M2 2L20 20M20 2L2 20"/></svg></button>
+  <img id="lbimg" alt="">
+  <div class="cap" id="lbcap"><span class="where" id="lbwhere"></span><p class="what" id="lbwhat"></p></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+<script src="areas.js?v=2"></script>
+<script src="lines.js?v=2"></script>
+<script src="hoods.js?v=1"></script>
+<script>window.BLOCKS = {unit:"atlas"};</script>
+<script src="stains.js?v=14"></script>
+<script src="numbered.js?v=3"></script>
+<script src="atlas.js?v=6"></script>
+<script src="blocks.js?v=30"></script>
+<script src="https://unpkg.com/d3-array@3.2.4/dist/d3-array.min.js"></script>
+<script src="https://unpkg.com/d3-contour@4.0.2/dist/d3-contour.min.js"></script>
+<script>
+/* ── data ─────────────────────────────────────────────────────────────
+   Places: from the boards (Figma 2:2) + Yael's questionnaire. Coordinates are approximate street-level points — adjust here.
+   Memories: thumb = the 700px web copy (m01 pre-rotated); meta = hidden text (never shown). */
+const PLACES = {   // geocoded from the addresses (OSM/Nominatim, 12/11); each fills the named area it sits in (areas.js)
+  'hatachtit':           {name:'התחתית',          ll:[32.06708,34.78175], city:'ta', area:'tlv-center'},     // the café, לינקולן 9
+  'wadi-shiach-orchard': {name:'בוסתן ואדי שיח',  ll:[32.80121,34.97344], city:'haifa', area:'haifa'},  // נחל שיח, כרמליה
+  'yarkon-park':         {name:'פארק הירקון',     ll:[32.10303,34.81673], city:'ta', area:'tlv-east'},
+  'klay-8-givatayim':    {name:'קלעי 8 גבעתיים',  ll:[32.07788,34.80850], city:'ta', area:'givatayim'},
+  'yaavetz-2a':          {name:'יעבץ 2א',         ll:[32.06540,34.76800], city:'ta', area:'tlv-center'},
+  'matalon-70':          {name:'מטלון 70',        ll:[32.05785,34.77532], city:'ta', area:'tlv-south'},
+  'shalom-tower':        {name:'מגדל שלום',       ll:[32.06424,34.76970], city:'ta', empty:true, area:'tlv-center'},
+  // added 12/11 from Yael's answers — no board photo yet, so theme 3 leaves these areas empty
+  'hatikva':             {name:'שכונת התקווה',    ll:[32.05200,34.79500], city:'ta', noPhoto:true, area:'tlv-east'},
+  'ibn-gabirol':         {name:'אבן גבירול',      ll:[32.08300,34.78180], city:'ta', noPhoto:true, area:'tlv-center'},
+  'ramat-gan':           {name:'רמת גן',          ll:[32.06800,34.82400], city:'ta', noPhoto:true, area:'ramat-gan'},
+  'berlin':              {name:'ברלין',           ll:[52.52000,13.40500], city:'berlin', noPhoto:true, area:'berlin'},
+  // added 15/11 from Yiftach's deck "תמונות מחיי" (Nominatim); no board photos, so themes 3/4 use the memory's own photo
+  'masada-school':       {name:'בית ספר מצדה, גבעתיים', ll:[32.07040,34.81653], noPhoto:true, area:'givatayim'},
+  'ort-givatayim':       {name:'אורט גבעתיים',     ll:[32.06967,34.81113], noPhoto:true, area:'givatayim'},
+  'lebanon':             {name:'לבנון',            ll:[33.30000,35.40000], noPhoto:true, area:'lebanon'},
+  'technion-hadar':      {name:'הטכניון הישן, הדר', ll:[32.80996,34.99618], noPhoto:true, area:'haifa'},
+  'supreme-court':       {name:'בית המשפט העליון, ירושלים', ll:[31.78107,35.20375], noPhoto:true, area:'jerusalem'},
+  'shefayim':            {name:'שפיים',            ll:[32.21691,34.82481], noPhoto:true, area:'shefayim'},
+  'arlozorov-67':        {name:'ארלוזורוב 67, רמת גן', ll:[32.08136,34.80694], noPhoto:true, area:'ramat-gan'},
+  'dan-caesarea':        {name:'מלון דן קיסריה',   ll:[32.49849,34.90419], noPhoto:true, area:'caesarea'},
+  'minhal':              {name:'המכללה למנהל, ראשון לציון', ll:[31.97017,34.77202], noPhoto:true, area:'rishon-lezion'},
+  'khiva':               {name:'חיווה, אוזבקיסטן', ll:[41.37751,60.36345], noPhoto:true, area:'khiva'},
+  'kerem-hateimanim':    {name:'שכונת התימנים',   ll:[32.07034,34.76612], noPhoto:true, area:'tlv-center'},
+  'kaplan':              {name:'קפלן, תל אביב',    ll:[32.07349,34.78542], noPhoto:true, area:'tlv-center'},
+};
+const MEM = {
+  m01:{place:'ramat-gan',           mat:null},
+  m02:{place:'berlin',              mat:'gold-tile'},
+  m03:{place:'wadi-shiach-orchard', mat:null},
+  m04:{place:'kerem-hateimanim',    mat:'sidewalk'},   // 15/11: his deck says his grandparents' yard in שכונת התימנים (was התקווה)
+  m05:{place:'yaavetz-2a',          mat:'painted-floor'},
+  m06:{place:'yarkon-park',         mat:'grass'},
+  m07:{place:'ibn-gabirol',         mat:'sesame-floor'},
+  m08:{place:'matalon-70',          mat:'sesame-floor'},
+  m09:{place:'klay-8-givatayim',    mat:null},
+  m10:{place:'hatachtit',           mat:'asphalt'},
+  // 15/11 — Yiftach's memories from his deck "תמונות מחיי" (place:null = no place given → the "בלי מקום" tray)
+  m11:{place:'hatikva',             mat:null},     // half a photo of his mother, ~1948 — התקווה (Yael 15/11)
+  m12:{place:'hatikva',             mat:null},   // grandma Esther (date unknown)
+  m13:{place:'hatikva',             mat:null},     // his parents' wedding, 1950 — התקווה (Yael 15/11)
+  m14:{place:'dan-caesarea',        mat:null},   // his parents, 1985
+  m15:{place:'hatikva',             mat:null},     // with his sister Eti, 1965 — התקווה (Yael 15/11)
+  m17:{place:'masada-school',       mat:null},   // class photo, 1970
+  m18:{place:'ort-givatayim',       mat:null},   // final project, 1978
+  m19:{place:'lebanon',             mat:null},   // the army
+  m20:{place:'technion-hadar',      mat:null},   // 1984
+  m21:{place:'wadi-shiach-orchard', mat:null},   // the orchard, 1986
+  m22:{place:'supreme-court',       mat:null},   // 1990
+  m23:{place:'shefayim',            mat:null},   // his wedding with Michal, 1992
+  m24:{place:'arlozorov-67',        mat:null},   // 1997, Yael
+  m26:{place:'ramat-gan',           mat:null},     // Stav Architects, 2000 — רמת גן (Yael 15/11)
+  m27:{place:'minhal',              mat:null},   // teaching, 2023
+  m28:{place:'khiva',               mat:null},   // sketching, 2018
+  m29:{place:'kaplan',              mat:null},   // the protest, 2023
+};
+/* YEAR — the DECADE each memory happened in (Yael, 12/11). The slider steps by decade. null = unknown (always shown). */
+const YEAR = {
+  // Yael's own memories: exact years from Yael (15/11). m09 is Yiftach (not a grandfather).
+  m01:2002, m02:2023, m05:2025, m06:2025, m07:1995, m08:2026, m09:2025, m10:2026,
+  // Yiftach's deck (15/11): the EXACT year in his caption — the yearly slider brings each one in the year it happened.
+  // m03/m04 were decades from Yael (1980/1960); his captions say 1985/1963. m19 has no year → 1982 (first Lebanon war). m12 undated (always shown).
+  m03:1985, m04:1963, m11:1948, m12:null, m13:1950, m14:1985, m15:1965, m17:1970, m18:1978, m19:1982, m20:1984, m21:1986, m22:1990, m23:1992, m24:1997, m26:2000, m27:2023, m28:2018, m29:2023};
+/* META — what is seen in each photo (written 12/11 at Yael's request). Shown in the fullscreen popup, under place + decade. */
+const META = {
+  m01:'סבתא בסוודר בז׳ עם צווארון אדום רוכנת אל ילדה במשקפיים. שתיהן מציירות יחד בצבעי מים, ליד שולחן מלא בדפים, מכחולים ופלטות. התמונה עצמה ממוסגרת במסגרת ירוקה.',
+  m02:'אישה במעיל שחור ארוך עומדת מול קיר ירקרק-אפור, ליד דלת כחולה עם זכוכית. לרגליה מדרכה של אבנים קטנות.',
+  m03:'גבר בחולצה מכופתרת רוכן בין סלעים ואבנים ועובד באדמה, ליד קורות עץ, על רקע קיר אבן נמוך.',
+  m04:'צילום ישן ודהוי בגווני חום: סבא עם זקן לבן ובחליפה כהה עומד מאחורי ילד קטן בכובע ועניבת פרפר.',
+  m05:'כלב לבן-חום שוכב על שמיכה אפורה, על רצפה מצוירת בגוונים חמים, ליד דלת עץ כהה בקצה המסדרון.',
+  m06:'אישה במעיל כהה הולכת על דשא ירוק עם כלב לבן-חום ברצועה אדומה. מאחוריהם עצים ושמיים של סוף היום.',
+  m07:'אבא בסוודר כהה מניף תינוקת בבגד לבן וגרביים אדומות אל התקרה, בסלון עם מנורות תלויות ותמונה צבעונית על הקיר. שני צילומים של אותו רגע, אחד מעל השני.',
+  m08:'מישהו ישן מכורבל בתוך מיטת כלב עגולה ומחבק כלב לבן-חום, על רצפת שומשום בהירה.',
+  m09:'גבר מבוגר עם זקן לבן, בחולצה מפוספסת, יושב בסלון בין אנשים, מול קיר שלם של מדפי ספרים.',
+  m10:'אמא בחולצת פסים מחזיקה תינוק עטוף בסווטשירט אפור, ברחוב, ליד אופנועים חונים.',
+};
+/* CAPTION + WORDS — Yiftach's own caption and text from his deck "תמונות מחיי" (15/11), VERBATIM. Never edit or rewrite.
+   Where a memory has his words, the popup shows them instead of META. */
+const CAPTION = {
+ "m04": "אני וסבא שלי תל אביב 1963",
+ "m03": "אבא שלי ואדי שיח חיפה 1985",
+ "m11": "חצי תמונה של אמא שלי בערך 1948",
+ "m12": "סבתא אסתר תאריך לא ידוע",
+ "m13": "חתונה של ההורים שלי 1950",
+ "m14": "ההורים שלי מלון דן קיסריה 1985",
+ "m15": "אני ואחותי אתי 1965",
+ "m17": "תמונת מחזור כיתה ז בית ספר מצדה גבעתיים 1970",
+ "m18": "הגשת פרויקט גמר הנדסאים אורט גבעתיים 1978",
+ "m19": "ומשם לצבא",
+ "m20": "הטכניון הישן בהדר 1984",
+ "m21": "בוסתן ואדי שיח חיפה 1986",
+ "m22": "אתר בית המשפט העליון ירושלים 1990",
+ "m23": "חתונה שלי ושל מיכל שפיים 1992",
+ "m24": "ארלוזורוב 67 רמת גן 1997",
+ "m26": "סטיו אדריכלים 2000",
+ "m27": "בית הספר לעיצוב המסלול האקדמי המכללה למנהל 2023",
+ "m28": "חיוה אוזבקיסטאן 2018",
+ "m29": "הפגנה בקפלן 2023"
+};
+const WORDS = {
+ "m04": "סבא שלי היה אדם זקן, לפחות ככה אני זוכר אותו\nהוא נראה לי כדמות שהגיעה מארץ האגדות. נולד בסביבות 1860-1870\nהיה יתום מגיל צעיר יחסית. ונדד בהרי קווקז היה זמר נודד, דייג חידקן בים הכספי ומה לא.\nהשם השני שלו היה \"אייבלא\" (עין הירח). אולי זה קרה ואולי לא אבל הסיפורים מקווקז\nהתאגדו למיתוס שמילדות גדלתי עליו.\nב1906 הגיע ארצה והתפרנס מהסעת נוסעים בכרכרה מיפו לירושלים. במלחמת העולם הראשונה\nגורש למצרים והוא ומשפחתו גרו באלכסנדריה ששם נולד אבי.\nהסיפורים עליו ועל בני זמנו שחלקם גם הם הגיעו לארץ , הפכו להיות חלק מהזיכרונות שלי.\nמצחיק שאבי גם הוא גדל על הסיפורים הללו (הרי נולד במצרים ולא בקוקז) כך אני חולק את\nזכרונותיו המדומיינים בחלק מזכרונותי.\nהצילום הוא מחצר ביתו של סבא וסבתא בשכונת התימנים בתל אביב. חצר שביבה ח' שינה, מטבח\nושירותים במבנים שונים.\nאת צמח הבזיליקום שמו על אדן החלון לריח.\nעד היום כשאני מריח בזיליקום אני נזכר בסבא שלי הסיפורים שגדלתי עליהם\nושדמיינתי אותם",
+ "m03": "אני מתגעגע לאבא שלי.\nאיש של בטון, עבודה קשה ואדמה. אהבתי את ידיו שהיו מחורצות מהמלט.\nרבתי איתו ואהבתי אותו מאז שעמדתי על דעתי.\nהמריבות היו קשות ואהבה היתה רכה. אהבנו ספרים ואהבנו סרטים. כאן הוא התנדב לעבוד בבוסתן בואדי שיח בחיפה עת הייתי סטודנט בטכניון ועבדנו בשיפוץ הבוסתן.\nלימד אותי את עבודת הבניין, היה המורה הראשון והחשוב שלי.\nעברו כבר 23 שנה מאז נפטר ואני עדיין מתגעגע אליו כל יום. מקיים איתו שיחות מדומיינות, מתגאה בעבודתי ורב איתו על פוליטיקה .\nמעניין מה אומר על מצבנו עכשיו",
+ "m11": "בתמונה הזו נתקלתי בגיל צעיר מאוד. תמונה חתוכה שבצד אחד אמא שלי\nוהצד השני חסר.\nמאוד סקרן אותי מי האדם החסר, אך אמא שלי סרבה לספר לי. אחרי שנפטרה\nהוסבר לי שזה היה אהוב שלה שעמד להתחתן איתה אך ברגע האחרון הם נפרדו.\nמן מציאות אלטרנטיבית שבה אני לא קיים.",
+ "m12": "סבתא אסתר\nלעומת זאת הגיעה מבגדד.\nהיו לה עיניים תכולות כמו הים.\nפנים מחייכות.\nגידלה 8 ילדים בתנאים קשים בשכונת התקווה. שמרה על העצמאות שלה\nוסרבה להתלות על ילדיה וחיה בבית המכיל חדר אחד ששימש לשינה, ולמגורים, מטבח במקום אחר סביב חצר שחלק ממנה בוסתן קטן של עצי פרי.\nאבתי את המקום ואת ההכינוסים המשפחתיים שהיו שם.\nלפני מספר שנים בקרתי במקום המבנה הרוס מהבוסתן לא נשאר דבר.",
+ "m13": "עד היום לא הבנתי למה ההורים שלי התחתנו. כנראה אהבו מאוד אחד את\nהשניה. היא היתה מאוד צעירה והוא כבר בגיל 30.\nאמא שלי חייה בצילו של האבא אך ככל שהתבגרה פתחה לעצמה חיים עצמאיים נראה שחיו חיים במקביל.\nכל אחד בעולם שלו עם נקודות מפגש ספורים.",
+ "m14": "עד היום לא הבנתי למה ההורים שלי התחתנו. כנראה אהבו מאוד אחד את\nהשניה. היא היתה מאוד צעירה והוא כבר בגיל 30.\nאמא שלי חייה בצילו של האבא אך ככל שהתבגרה פתחה לעצמה חיים עצמאיים נראה שחיו חיים במקביל.\nכל אחד בעולם שלו עם נקודות מפגש ספורים.",
+ "m15": "אני ואחותי הקטנה אתי גדלנו ביחד.\nעד היום יש לי קשר מיוחד איתה. אנחנו כל כך שונים .\nאני מכוון מטרה והיא קצת יותר רוחנית.\nאחותי האלטרנטיבית.....",
+ "m17": "נולדתי בשכונת התקווה.\nבגיל 8 עברתי לגבעתיים.\nמעבר טראומטי המתכתב עם כל הקלישאות של ישראל הראשונה\nוישראל השניה.\nאך אני חושב שהרווחתי מזה למדתי לנדוד בין עולמות\nשונים, בחיים ובעבודה ובאמת לראות את האחר.\nולדעת שאני מכיל שכבות שכבות של \"יפתח\". לעיתים\nהשכבות הללו סותרות אחת את השניה\nאך בד\"כ משלימות ועושות אותי בן אדם יותר טוב.\n(אני מקווה)\nנ.ב. אני קיצוני משמאל (כבר אז)בשורה עליונה.",
+ "m18": "כשסיימתי את בית הספר היסודי\nרציתי ללמוד אומנות אך אבי טען שבציור אין כסף וצריך ללמוד משהו עם עתיד – מקצוע.\nהלכתי ללמוד אדריכלות ובניין בבית ספר אורט גבעתיים.\n4 שנים של שרטוטים עד הבוקר . אהבתי את התחום והמשכתי ללימודי הנדסאות. (אם כבר אז כבר....)\nכאן זו ההגשה של פרויקט הגמר .\nאדריכלות תפסה אותי ולמזלי (או שלא) ידעתי בגיל מאוד צעיר מה אני רוצה להיות.",
+ "m19": "אי אפשר בלי הצבא בארץ הזו. התגייסתי לחיל ההנדסה.\nשירתתי בגדוד במדבר סיני. נדדנו ממקום למקום ומעט זמן היינו בבסיס האם.\nאהבתי את זה, הרגשתי כמו בדואי, נווד. למדתי לאהוב את המדבר.\nאת הצבא לא אהבתי אך כאשר שוחררתי משירות מילואים\nואמרו לי תודה על תרומתך למדינה ישבתי ברכב ובכיתי.\nזו תמונה מלבנון, כבוגר מלחמת לבנון הראשונה לבנון הפכה להיות חלק מהפצע שלי ושל הרבה מבני דורי.",
+ "m20": "המעבר ללימודי ארכיטקטורה בטכניון היה כמובן טבעי\nאהבתי את הלימודים, אני חושב שבתקופה הזו כסטודנט\nנפתחתי לעולם.\nאדריכלות הפכה להיות חלק מהזהות שלי\nעד היום זה כך.\nהייתי מורד התווכחתי עם המרצים, הייתי חלק ממחאת סטודנטים\nשתבעו שיפור לימוד האדריכלות בטכניון.\nשבתנו והפגנו יזמנו אירועי מחאה.\nהרגשתי סוג של  צ'ה גווארה\nואבא שלי פחד שיזרקו את הבן התכשיט שלו מהלימודים.",
+ "m21": "במסגרת הלימודים השתתפתי בקבוצה של סטודנטים ששפצה את בוסתן ואדי שיח מתחת לשכונת כבביר בחיפה.\nהייתי עסוק במושג כמו מקומיות, התוודעתי לעבודתו של דנציגר ולמדתי תחת הנחייתו של מיכה אולמן – המרצה הטוב ביותר שהיה לי.\nהבוסתן שאבא שלי בא לעזור בבנייתו.",
+ "m22": "לאחר הלימודים התחלתי לעבוד במשרד כרמי אדריכלים\n5 שנים עבדתי על תכנון ופיקוח על פרויקט בית המשפט העליון בירושלים.\nרם כרמי היה מורה שלי ואת עדה כרמי מלמד הכרתי בתחילת העבודה שם.\nתקופה מאתגרת ומעצבת הרגשתי שהייתי במסדר אבירים.\nעד היום גאה בתקופה הזו. הקשר שלי עם הצוות שהייתי חלק ממנו, עם רם עד למותו ועם עדה חשוב פעיל ומתקיים גם היום.",
+ "m23": "את מיכל הכרתי בתקופת מלחמת המפרץ.\nאהבת חיי שנבנתה לאט תוך התמודדות עם קשיים לא מעטים.\nאהבה שמשתנה, מתאימה את עצמה למצבים שונים.\nכל יום אני מבין שאני אוהב אותה מחדש למרות שאני מעט מאוד מראה את זה.",
+ "m24": "ואז הגיעה בת שלי קטנה\nיעל\nוהכל השתנה\nהחיים התהפכו",
+ "m26": "הקמנו את סטיו אדריכלים\nאני דניאל ואיתי\nתחילה שלושתנו ואח\"כ נשארנו שניים – אני ואיתי.\nאוהב את העבודה שלי",
+ "m27": "אני אוהב ללמד.\nהדיאלוג עם הסטודנטים העשיר ואתגר אותי.\nאהבתי לשתף את הסטודנטים באהבותי\nלסחוף אותם להביט על עצמם קצת אחרת.\n25 שנה מעשירות מאתגרות עד שנגמרה התשוקה ופרשתי..",
+ "m28": "אני אוהב לרשום\nאני לוקח ספר סקיצות לכל מקום שאני מטייל בו.\nהרישום מייצר סוג אחר של התבוננות, סוג אחר של זיכרון.\nזה לא רק התוצר עצמו אלא הסיטואציה שבה אני נמצא תוך כדי הרישום.\nהזמן נעצר\nאני והמרחב הופכים להיות אחד.",
+ "m29": "לסיום אי אפשר\nלהתעלם ממה שקרה לנו ב4 השנים האחרונות\nהזעם והעצב\nהסתובבתי בהרבה מקומות בקפלן,\nבבלפור, מסביב לכנסת בבגין ובנובה.\n4 שנים הפקדתי את עצמי לטובת עתיד טוב יותר.\nמה שלא עשיתי כל חיי."
+};
+const T1 = {m06:'dash',m07:'dash',m08:'dash',m10:'dash',m09:'dash',   // m09 = Yiftach, her father (Yael 15/11)
+  // 15/11 deck: parents↔children = dash, grandparents = dots (default), not a generational relation = none (not drawn in theme 1)
+  m11:'dash', m13:'dash', m14:'dash', m24:'dash', m15:'none', m17:'none', m18:'none', m19:'none', m20:'none', m21:'none', m22:'none', m23:'none', m26:'none', m27:'none', m28:'none', m29:'none'};                                 // הורים וילדים; others נכדים וסבים (dots)
+const T2 = {m01:['dash'],m03:['dash','gp'],m04:['dash'],m07:['dash'],m02:['diag'],m05:['diag'],m08:['diag'],m10:['diag'],m06:['dash','diag'],m09:['dash','diag'],
+  // 15/11: everything in Yiftach's deck is his memory
+  m11:['dash'], m12:['dash'], m13:['dash','gp'], m14:['dash','gp'], m15:['dash'], m17:['dash'], m18:['dash'], m19:['dash'], m20:['dash'], m21:['dash','gp'], m22:['dash'], m23:['dash'], m24:['dash','diag'], m26:['dash'], m27:['dash'], m28:['dash','diag'], m29:['dash']};
+const MAT_NAME = {'gold-tile':'מרצפת זהב','sidewalk':'מדרכה','painted-floor':'רצפה מצויירת','grass':'דשא','sesame-floor':'רצפת שומשום','asphalt':'אספלט'};
+/*EDITS>*/ (function(){   // Yael 24/11 — memory edits (numbers = the map's numbers on 24/11)
+  window.MEM_NUM = {m02:1,m28:2,m19:3,m20:4,m03:5,m21:6,m14:7,m23:8,m06:9,m07:10,m24:11,m09:12,m29:13,m17:14,m04:15,m18:16,
+                    m01:17,m26:18,m10:19,m05:20,m08:21,m11:22,m12:23,m13:24,m15:25,m27:26,m22:27};   // fixed: never renumber
+  for(const mid of ['m29', 'm11']){ delete MEM[mid]; delete YEAR[mid]; delete T2[mid]; }   // 13 Kaplan 2023 · 22 Hatikva 1948: removed
+  MEM.m04.place = 'hatikva';        // 15: Kerem HaTeimanim → Hatikva (card: 15 · שכונת התקווה · 1963; text unchanged)
+  YEAR.m12 = 1960;                  // 23: year unknown → 1960
+})(); /*<EDITS*/
+/*ADDR>*/ (function(){   // Yael's homes — rounded points, no addresses (public site)
+  const A = [['home-1','בית',[32.082,34.81],'ramat-gan',1995],
+             ['home-2','בית',[32.078,34.808],'givatayim',2008],
+             ['home-3','בית',[32.062,34.778],'tlv-center',2016],
+             ['home-4','בית',[32.05,34.756],'tlv-south',2017],
+             ['home-5','בית',[32.058,34.772],'tlv-south',2018],
+             ['home-6','בית',[32.058,34.776],'tlv-south',2020]];
+  const inRing = (x, y, r) => { let c = false; for(let i = 0, j = r.length - 1; i < r.length; j = i++){ const [xi, yi] = r[i], [xj, yj] = r[j];
+    if((yi > y) !== (yj > y) && x < (xj - xi)*(y - yi)/(yj - yi) + xi) c = !c; } return c; };
+  const inFeat = (ll, f) => { const g = f.geometry || f, P = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; return P.some(p => inRing(ll[1], ll[0], p[0])); };
+  window.ADDR_MEM = new Set();
+  A.forEach(([pl, name, ll, area, yr], i) => {
+    if(!PLACES[pl]) PLACES[pl] = {name, ll, city:'ta', area};
+    const mid = 'y' + (i + 1); MEM[mid] = {place:pl, mat:null}; YEAR[mid] = yr; T2[mid] = ['diag']; ADDR_MEM.add(mid);
+    if(typeof HOODS !== 'undefined' && typeof HOOD_OF !== 'undefined' && !HOOD_OF[pl] && /^tlv/.test(PLACES[pl].area))
+      for(const h in HOODS) if(inFeat(PLACES[pl].ll, HOODS[h])){ HOOD_OF[pl] = h; break; }
+  });
+})(); /*<ADDR*/
+const thumb = id => `../questionnaire/img/mem/${id}.jpg`;
+const placeImg = id => `../boards/web/places/${id}.jpg`;
+const matImg = id => `../boards/web/materials/${id}.jpg`;
+
+const LAYERS = [
+  {id:'map',   label:'מפה לבנה'},
+  {id:'t1',    label:'תמה 1'},
+  {id:'t2',    label:'תמה 2'},
+  {id:'t3',    label:'תמה 3'},
+  {id:'t4',    label:'תמה 4'},
+  {id:'color', label:'צבע'},
+];
+const VIEWS = {
+  israel:{bounds:[[29.45,34.2],[33.35,35.95]]},
+  haifa: {bounds:[[32.74,34.95],[32.84,35.06]]},
+  ta:    {bounds:[[32.030,34.740],[32.150,34.860]]},
+  berlin:{bounds:[[52.34,13.09],[52.68,13.76]]},
+  khiva: {bounds:[[41.355,60.33],[41.40,60.39]]},
+};
+
+/* ── the map ── */
+const q = new URLSearchParams(location.search);
+const TILES = {
+  // OSM standard (Hebrew names in Israel), turned into a white line map by the CSS filter
+  osm:  {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', filter:'grayscale(1) contrast(1.35) brightness(1.12)',
+         attr:'© OpenStreetMap'},
+  // Stamen Toner Lite via Stadia: black-and-white by design (English labels)
+  toner:{url:'https://tiles.stadiamaps.com/tiles/stamen_toner_lite/{z}/{x}/{y}{r}.png', filter:'none',
+         attr:'© Stadia Maps © Stamen Design © OpenMapTiles © OpenStreetMap'},
+};
+const T = TILES[q.get('tiles')] || TILES.osm;
+document.documentElement.style.setProperty('--map-filter', T.filter);
+// themes sit on a map with NO names: OpenFreeMap "positron" (free, no key — works on github.io, unlike Stadia which
+// answers 401 off localhost), drawn with MapLibre and with every label (symbol) layer removed, greyed to the white-map key
+const BARE = {style:'https://tiles.openfreemap.org/styles/positron', filter:'grayscale(1) contrast(1.05) brightness(1.03)',
+              attr:'© OpenFreeMap © OpenMapTiles © OpenStreetMap'};
+const map = L.map('map', {zoomControl:false, minZoom:4, maxZoom:18, zoomSnap:.25, attributionControl:true});
+L.control.zoom({position:'bottomright'}).addTo(map);
+const baseNamed = L.tileLayer(T.url, {maxZoom:19, attribution:T.attr, className:'tiles-named'}).addTo(map);
+document.documentElement.style.setProperty('--bare-filter', BARE.filter);
+let baseBare = null, bareReq = null, wantBare = false;
+function makeBare(){
+  return bareReq ||= fetch(BARE.style).then(r=>r.json()).then(st=>window.WC_PREP ? WC_PREP(st) : st).then(st=>{
+    st.layers = st.layers.filter(l=>l.type!=='symbol');            // no street / place names
+    if(window.WC_RESTYLE) WC_RESTYLE(st);                          // watercolour page: light-blue sea, faint land
+    return baseBare = L.maplibreGL({style:st, interactive:false, validateStyle:false, attribution:BARE.attr});
+  });
+}
+function setBase(bare){
+  wantBare = bare;
+  if(bare){
+    makeBare().then(l=>{
+      if(!wantBare) return;
+      if(!map.hasLayer(l)){ l.addTo(map); l.getContainer()?.classList.add('tiles-bare'); }
+      if(map.hasLayer(baseNamed)) map.removeLayer(baseNamed);
+    }).catch(()=>{});                                                // if it fails, the named map stays
+  } else {
+    if(!map.hasLayer(baseNamed)) baseNamed.addTo(map);
+    if(baseBare && map.hasLayer(baseBare)) map.removeLayer(baseBare);
+  }
+}
+const START = (VIEWS[q.get('view')] || VIEWS.ta).bounds;   // opens on גוש דן (Yael 12/11)
+document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed', String(c.dataset.go===(VIEWS[q.get('view')]?q.get('view'):'ta'))));
+map.fitBounds(START, {padding:[40,40]});
+// the container can settle a frame later (fonts, viewport) — re-measure, then frame the area again
+requestAnimationFrame(()=>setTimeout(()=>{ map.invalidateSize(); (typeof fitV4 === 'function' ? fitV4() : map.fitBounds(START, {padding:[40,40]})); }, 60));
+addEventListener('resize', ()=>map.invalidateSize());
+// a trackpad pinch (ctrl+wheel) or Safari gesture over the UI would zoom the WHOLE PAGE and push the top out of view
+// (Yael 12/11: "the top part is cut") — route it to the map instead, so pinching anywhere zooms the map only
+document.addEventListener('wheel', e=>{
+  if(!e.ctrlKey) return;
+  e.preventDefault();
+  if(!document.getElementById('map').contains(e.target)) map.setZoom(map.getZoom() - Math.sign(e.deltaY)*.5);
+}, {passive:false});
+for(const t of ['gesturestart','gesturechange','gestureend']) document.addEventListener(t, e=>e.preventDefault(), {passive:false});
+// dock the timeline to the left of the zoom buttons, bottoms aligned
+function dockTimeline(){
+  const z=document.querySelector('.leaflet-control-zoom'); if(!z) return;
+  const r=z.getBoundingClientRect(), root=document.documentElement.style;
+  root.setProperty('--tl-right', (innerWidth - r.left + 8)+'px');
+  root.setProperty('--tl-bottom', (innerHeight - r.bottom)+'px');
+}
+addEventListener('resize', dockTimeline); requestAnimationFrame(dockTimeline);
+
+/* SVG patterns for the theme areas live in the overlay renderer's <defs> */
+const renderer = L.svg({padding:.6}).addTo(map);
+L.circle([0,0],{radius:1, renderer}).addTo(map).remove();       // forces the <svg> to exist
+const svg = renderer._container, NS='http://www.w3.org/2000/svg';
+const defs = document.createElementNS(NS,'defs'); svg.prepend(defs);
+function def(html){ defs.insertAdjacentHTML('beforeend', html); }
+def(`<pattern id="p-dash" width="26" height="24" patternUnits="userSpaceOnUse"><rect width="26" height="24" fill="#fff"/><rect width="13" height="1.2" fill="#000" fill-opacity=".6"/></pattern>`);
+def(`<pattern id="p-dots" width="13" height="12" patternUnits="userSpaceOnUse"><rect width="13" height="12" fill="#fff"/><circle cx="1.5" cy="1.5" r="1" fill="#000" fill-opacity=".65"/></pattern>`);
+def(`<pattern id="p-dash-t" width="26" height="24" patternUnits="userSpaceOnUse"><rect width="13" height="1.2" fill="#000" fill-opacity=".7"/></pattern>`);
+def(`<pattern id="p-diag-t" width="21" height="15" patternUnits="userSpaceOnUse"><path d="M0 .3L10.5 7.7" stroke="#000" stroke-opacity=".85" stroke-width="1"/></pattern>`);
+const imgPattern = (id, href) => def(`<pattern id="${id}" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1"><image href="${href}" width="1" height="1" preserveAspectRatio="xMidYMid slice"/></pattern>`);
+Object.keys(PLACES).filter(p=>!PLACES[p].noPhoto).forEach(p=>imgPattern('pl-'+p, placeImg(p)));
+Object.keys(MAT_NAME).forEach(m=>imgPattern('mt-'+m, matImg(m)));
+
+/* ── markers: each memory's photo at its place ── */
+let PAL = {};
+const markers = [], placeCount = {};
+for(const [id,m] of Object.entries(MEM)){
+  if(!m.place) continue;
+  const P = PLACES[m.place];
+  const nth = (placeCount[m.place] = (placeCount[m.place] ?? -1) + 1);   // memories sharing a place sit side by side
+  const icon = L.divIcon({className:'mem-icon', iconSize:[12,12], iconAnchor:[6 - nth*16, 6],
+    html:`<div class="mem"><img src="${thumb(id)}" alt=""><span class="mem-label">${P.name}</span></div>`});
+  const mk = L.marker(P.ll, {icon, keyboard:true, title:P.name, riseOnHover:true, zIndexOffset:500}).addTo(map);
+  mk.on('click', ()=>openPhoto(id, P.name));
+  mk.memId = id;
+  markers.push(mk);
+}
+for(const [k,P] of Object.entries(PLACES)) if(P.empty){
+  L.marker(P.ll, {icon:L.divIcon({className:'mem-icon', iconSize:[8,8], html:`<div class="dot"></div><span class="mem-label" style="top:12px">${P.name}</span>`})}).addTo(map);
+}
+/* unplaced memories → the tray */
+const tray = document.querySelector('.tray');
+if(Object.values(MEM).every(m=>m.place)) tray.hidden = true;
+for(const [id,m] of Object.entries(MEM)) if(!m.place){
+  const b=document.createElement('button'); b.setAttribute('aria-label','זיכרון בלי מקום');
+  b.innerHTML=`<img src="${thumb(id)}" alt="">`; b.onclick=()=>openPhoto(id,'בלי מקום'); tray.appendChild(b);
+}
+
+/* ── theme areas: every memory fills its whole CITY (all of Tel Aviv is one area). Memories that share a city
+      STACK — each adds its own layer, so a city with more memories reads denser (cumulative effect, Yael 12/11). ── */
+const AREA_OF = Object.fromEntries(AREAS.features.map(f=>[f.properties.area, f]));
+let areaGroup = L.layerGroup().addTo(map);
+const STACK_ALPHA = .5;   // each photo / colour layer adds half-opacity: 1 memory = 50%, 2 = 75%, 6 ≈ 98%
+function area(aid, fill, opts={}){
+  return L.geoJSON(AREA_OF[aid], {renderer, interactive:false,
+    style:Object.assign({stroke:false, fillOpacity:1, className:'area', fillColor:fill}, opts)});
+}
+function outline(aid){ return L.geoJSON(AREA_OF[aid], {renderer, interactive:false, style:{color:'#000', opacity:.45, weight:.6, fill:false}}); }
+// a line pattern shifted by n steps, so stacked memories of the same kind don't sit exactly on top of each other
+const PAT = {dash:{w:26,h:24,body:'<rect width="13" height="1.2" fill="#000" fill-opacity=".7"/>'},
+             dots:{w:13,h:12,body:'<circle cx="1.5" cy="1.5" r="1" fill="#000" fill-opacity=".7"/>'},
+             diag:{w:21,h:15,body:'<path d="M0 .3L10.5 7.7" stroke="#000" stroke-opacity=".85" stroke-width="1"/>'}};
+function shifted(kind, n){
+  const id=`sp-${kind}-${n}`; if(document.getElementById(id)) return id;
+  const P=PAT[kind], dx=(n*7)%P.w, dy=(n*5)%P.h;
+  def(`<pattern id="${id}" width="${P.w}" height="${P.h}" patternUnits="userSpaceOnUse" patternTransform="translate(${dx} ${dy})">${P.body}</pattern>`);
+  return id;
+}
+function memPattern(mid){ const id='mm-'+mid; if(!document.getElementById(id)) imgPattern(id, thumb(mid)); return id; }
+function palPattern(mid){   // the memory's 10 colours as horizontal bands across the area, each band's height ∝ its share
+  const id='pal-'+mid; if(document.getElementById(id)) return id;
+  let y=0; const bands = PAL[mid].map(c=>{ const r=`<rect y="${y}" width="1" height="${c.share+.002}" fill="${c.hex}"/>`; y+=c.share; return r; }).join('');
+  def(`<pattern id="${id}" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1">${bands}</pattern>`);
+  return id;
+}
+/* ── theme 2 as a watercolour HEAT MAP (Yael 14/11, after Max Neuhaus' "aural topography of Times Square", 1977) ──
+   Every memory is a stack of translucent washes at its place: wobbly hand-drawn edges, a darker rim where the
+   pigment pools, grain scattered through the paint, and multiply blending, so overlaps go deep brown / plum.
+   יפתח = the warm family (yellow → orange → red-orange), יעל = the cool family (lavender → purple → indigo); a memory of both gets both. */
+const WASH = {
+  dash: ['#f7e98a','#f9bf6b','#f4904a','#e5663a','#b8452e'],   // יפתח — warm, light → dark (yellow → orange → vermilion)
+  diag: ['#d6cbf3','#b3a2ea','#8c76dc','#6450c4','#3f2f8f'],
+  gp:   ['#e1efc6','#bfdc9a','#8cc277','#57985a','#2f6a3f'],   // סבא — green (experiment 15/11)   // יעל — cool, light → dark (lavender → violet → indigo)
+};
+const HEAT_R = 1900;   // big enough that neighbouring memories run into one continuous field, as in the reference   // outer wash radius in metres; the inner washes shrink toward the core
+function seeded(n){ let s = 0; for(const ch of n) s = (s*31 + ch.charCodeAt(0)) >>> 0; return ()=>{ s = (s*1664525 + 1013904223) >>> 0; return s/4294967296; }; }
+let grainTile = null, granTile = null;
+// Watercolour texture, take 3 (Yael 15/11: the white pixel speckle read WORSE — digital noise, not paint).
+// No single-pixel noise at all. Two soft layers at device resolution:
+//   grain()  — low-contrast lighter patches (pigment thinning over the paper's tooth), knocked out of the paint
+//   granules() — sparse soft DARK specks where pigment settles, painted only on top of existing paint
+function softTile(cell, blur, lo, gain, dark){
+  const n = 512, g = document.createElement('canvas'); g.width = g.height = n; const gx = g.getContext('2d');
+  const m = Math.ceil(n/cell), c = document.createElement('canvas'); c.width = c.height = m;
+  const cx = c.getContext('2d'), d = cx.createImageData(m, m);
+  for(let i=0;i<d.data.length;i+=4){ const v = Math.random(); d.data[i]=d.data[i+1]=d.data[i+2]=dark; d.data[i+3] = v<lo ? 0 : Math.min(255, Math.round((v-lo)/(1-lo)*gain)); }
+  cx.putImageData(d,0,0);
+  gx.imageSmoothingEnabled = true; gx.imageSmoothingQuality = 'high'; gx.filter = `blur(${blur}px)`;
+  for(let ox=-1; ox<=1; ox++) for(let oy=-1; oy<=1; oy++) gx.drawImage(c, ox*n, oy*n, n, n);   // seamless wrap
+  gx.filter = 'none'; return g;
+}
+function grain(){
+  const dpr = window.devicePixelRatio || 1;
+  if(grainTile && grainTile.dpr === dpr) return grainTile;
+  grainTile = softTile(6, 3.5, .35, 110, 0); grainTile.dpr = dpr; return grainTile;
+}
+function granules(){
+  const dpr = window.devicePixelRatio || 1;
+  if(granTile && granTile.dpr === dpr) return granTile;
+  granTile = softTile(3, 1.1, .93, 255, 40); granTile.dpr = dpr; return granTile;
+}
+function devPattern(ctx, tile){   // a repeating pattern drawn 1:1 in device pixels whatever the canvas transform
+  const pat = ctx.createPattern(tile, 'repeat'), dpr = window.devicePixelRatio || 1;
+  if(pat.setTransform) pat.setTransform(new DOMMatrix().scale(1/dpr));
+  return pat;
+}
+
+function washPath(ctx, cx, cy, r, rnd){   // a wobbly closed shape: a circle pushed in and out by 3 low-frequency waves
+  const ph = [rnd()*6.3, rnd()*6.3, rnd()*6.3], amp = [.16+rnd()*.12, .07+rnd()*.06, .02+rnd()*.02], N = 72;
+  const sx = .75 + rnd()*.7, rot = rnd()*Math.PI;   // stretched blots, not circles                                  // a little stretched and turned, like a brush wash
+  ctx.beginPath();
+  for(let i=0;i<=N;i++){
+    const a = i/N*Math.PI*2;
+    const k = 1 + amp[0]*Math.sin(2*a+ph[0]) + amp[1]*Math.sin(3*a+ph[1]) + amp[2]*Math.sin(7*a+ph[2]) + (rnd()-.5)*.025;
+    const px = Math.cos(a)*r*k*sx, py = Math.sin(a)*r*k;
+    const x = cx + px*Math.cos(rot) - py*Math.sin(rot), y = cy + px*Math.sin(rot) + py*Math.cos(rot);
+    i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+  }
+  ctx.closePath();
+}
+// The area outline (the memory's Tel Aviv region / city, from areas.js) projected to the screen, then pulled toward the
+// exact point by t (1 = the full area, 0 = the point). A slow wobble along the edge keeps it hand-painted, not ruled.
+function areaRings(m, feature){
+  const g = feature.geometry, polys = g.type==='Polygon' ? [g.coordinates] : g.coordinates;
+  return polys.map(poly => poly[0].map(([lng,lat]) => m.latLngToContainerPoint([lat,lng])));
+}
+function shrunkPath(ctx, rings, pt, t, rnd, size){
+  const ph1 = rnd()*6.3, ph2 = rnd()*6.3, f1 = 2+rnd()*3, f2 = 7+rnd()*5, amp = size*.018;
+  ctx.beginPath();
+  for(const ring of rings){
+    const n = ring.length;
+    ring.forEach((p,k)=>{
+      const a = k/n*Math.PI*2, w = amp*(Math.sin(a*f1+ph1) + .5*Math.sin(a*f2+ph2));
+      let dx = p.x-pt.x, dy = p.y-pt.y; const d = Math.hypot(dx,dy) || 1;
+      const x = pt.x + dx*t + dx/d*w, y = pt.y + dy*t + dy/d*w;
+      k ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+    });
+    ctx.closePath();
+  }
+}
+/* ── the heat map as ONE continuous ink field (Yael 15/11: flow + continuity between stains, organic, spreading animation) ──
+   Every memory pours "ink" into a low-res field: strongest exactly on its place (a soft core), spreading through its area
+   (the area outline, blurred so it spills over the border into the neighbours). The stains are the field's contour levels,
+   painted as stacked washes (like the terraces in the 1977 drawing), with flowing-noise edges and a darker rim where the
+   pigment pools. Each memory's ink amount w (0..1) animates, so changing year makes stains spread out from the point and
+   flow into their area, or pull back. */
+const HEAT_LEVELS = [.10, .24, .40, .58, .80];        // contour thresholds, light → dark (ramp colours 0..4)
+const HEAT = { w:{}, from:{}, target:{}, t0:0, dur:1300, raf:0, drift:0 };
+// smooth value noise, sampled bilinearly — gives the edges a slow, liquid wobble
+const NZ = 48, nzv = Array.from({length:NZ*NZ}, ()=>Math.random());
+function noise(x, y){
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x-xi, fy = y-yi, u = fx*fx*(3-2*fx), v = fy*fy*(3-2*fy);
+  const g = (i,j)=>nzv[((j%NZ+NZ)%NZ)*NZ + ((i%NZ+NZ)%NZ)];
+  return (g(xi,yi)*(1-u)+g(xi+1,yi)*u)*(1-v) + (g(xi,yi+1)*(1-u)+g(xi+1,yi+1)*u)*v;
+}
+function hexRGB(h){ const n=parseInt(h.slice(1),16); return [n>>16, n>>8&255, n&255]; }
+/* ── theme 2 finishing styles (Yael 15/11 — pick one): ?style=a|b|c ── */
+const STYLES = {
+  a: {levels:[.08,.30,.58], colours:[0,2,4], fill:.32, rim:.55, soft:0,  mottle:0,   lines:false},   // hand-cut washes with a pigment line
+  b: {levels:[.06,.18,.34,.56], colours:[0,1,3,4], fill:.30, rim:0, soft:1.1, mottle:.32, lines:false}, // soft, saturated, mottled — no outlines
+  c: {levels:[.06,.18,.34,.56], colours:[0,1,3,4], fill:.30, rim:0, soft:1.1, mottle:.32, lines:true},  // b + the hand-drawn line work
+};
+const STYLE = STYLES[new URLSearchParams(location.search).get('style')] ? new URLSearchParams(location.search).get('style') : 'a';
+function chaikin(pts){   // corner-cutting: one pass turns a polyline into a smoother one
+  const out = [], n = pts.length;
+  for(let i=0;i<n-1;i++){ const [x0,y0]=pts[i], [x1,y1]=pts[i+1]; out.push([x0*.75+x1*.25, y0*.75+y1*.25], [x0*.25+x1*.75, y0*.25+y1*.75]); }
+  return out;
+}
+let mottleTile = null;
+function mottle(){   // soft blotches of lighter pigment, ~40-120px, like an uneven wash
+  if(mottleTile) return mottleTile;
+  const n = 48, sm = document.createElement('canvas'); sm.width = sm.height = n; const sx = sm.getContext('2d'), d = sx.createImageData(n,n);
+  for(let i=0;i<d.data.length;i+=4){ d.data[i]=d.data[i+1]=d.data[i+2]=0; d.data[i+3] = Math.round(Math.random()*255); }
+  sx.putImageData(d,0,0);
+  const g = document.createElement('canvas'); g.width = g.height = 480; const gx = g.getContext('2d');
+  gx.imageSmoothingEnabled = true; gx.filter = 'blur(14px)'; gx.drawImage(sm, -40, -40, 560, 560);
+  return mottleTile = g;
+}
+// Douglas–Peucker in screen px: the drawing is a sketch, not a survey (Yael 15/11: "make the map less detailed")
+function simplifyPx(pts, tol){
+  if(pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length-1] = 1;
+  const st = [[0, pts.length-1]];
+  while(st.length){
+    const [i, j] = st.pop(), A = pts[i], B = pts[j], dx = B.x-A.x, dy = B.y-A.y, L = Math.hypot(dx,dy) || 1;
+    let md = 0, mk = -1;
+    for(let k=i+1;k<j;k++){ const d = Math.abs(dy*(pts[k].x-A.x) - dx*(pts[k].y-A.y))/L; if(d>md){ md=d; mk=k; } }
+    if(md > tol){ keep[mk] = 1; st.push([i,mk],[mk,j]); }
+  }
+  return pts.filter((_,k)=>keep[k]);
+}
+function smoothOpen(pts){                                   // Chaikin, ends pinned
+  if(pts.length < 3) return pts;
+  const o = [pts[0]];
+  for(let i=0;i<pts.length-1;i++){ const a=pts[i], b=pts[i+1]; o.push({x:a.x*.75+b.x*.25,y:a.y*.75+b.y*.25},{x:a.x*.25+b.x*.75,y:a.y*.25+b.y*.75}); }
+  o.push(pts[pts.length-1]); return o;
+}
+function drawLinework(ctx, m, size){
+  ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+  const ink = '#2b2b2b', TOL = 9;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const path = (pts, closed)=>{
+    let q = smoothOpen(smoothOpen(simplifyPx(pts, TOL)));
+    ctx.beginPath(); q.forEach((p,k)=>k?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); if(closed) ctx.closePath(); ctx.stroke();
+  };
+  const geo = c => c.map(([lng,lat]) => m.latLngToContainerPoint([lat,lng]));
+  ctx.strokeStyle = ink; ctx.lineWidth = .8;
+  ctx.globalAlpha = .6; for(const l of LINES.coast) path(geo(l));
+  ctx.globalAlpha = .45; for(const l of LINES.ayalon) path(geo(l));
+  ctx.globalAlpha = .35; for(const l of LINES.yarkon) path(geo(l));
+  // city outlines only as a faint hint
+  ctx.globalAlpha = .28; ctx.lineWidth = .7;
+  for(const aid of ['tel-aviv','givatayim','ramat-gan']){
+    const f = AREA_OF[aid]; if(!f) continue;
+    for(const ring of areaRings(m, f)) if(ring.length > 8) path(ring, true);
+  }
+  // labels: places only
+  ctx.globalAlpha = .6; ctx.fillStyle = ink; ctx.font = '400 9px Inter, "Noto Sans Hebrew", sans-serif'; ctx.textAlign = 'center';
+  const lab = (t, lat, lng)=>{ const p = m.latLngToContainerPoint([lat,lng]); ctx.fillText(t, p.x, p.y); };
+  lab('הים התיכון', 32.085, 34.735); lab('תל אביב', 32.125, 34.80); lab('גבעתיים', 32.064, 34.818); lab('רמת גן', 32.09, 34.84);
+  ctx.globalAlpha = 1;
+}
+const Heat = L.Layer.extend({
+  onAdd(m){
+    this._c = L.DomUtil.create('canvas','heat leaflet-zoom-hide'); m.getPanes().overlayPane.appendChild(this._c);
+    this._f = document.createElement('canvas');                       // the scalar field (R channel)
+    this._l = document.createElement('canvas');                       // one contour level, coloured
+    m.on('moveend zoomend resize', this.redraw, this);
+    for(const mid in MEM) HEAT.w[mid] = 0;                            // arrive from nothing: the first view spreads in
+    heatRetarget();
+  },
+  onRemove(m){ this._c.remove(); m.off('moveend zoomend resize', this.redraw, this); cancelAnimationFrame(HEAT.raf); HEAT.raf = 0; },
+  redraw(){
+    if(!this._map) return;
+    const m = this._map, size = m.getSize(), dpr = window.devicePixelRatio || 1, c = this._c;
+    L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0,0]));
+    if(c.width !== size.x*dpr || c.height !== size.y*dpr){ c.width = size.x*dpr; c.height = size.y*dpr; c.style.width = size.x+'px'; c.style.height = size.y+'px'; }
+    const ctx = c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,size.x,size.y);
+    const WCON = window.WC && WC.begin(this, m, size, dpr);   // watercolour page: pigment on paper (v4/watercolour.js)
+    const HEAT_S = HEAT.raf ? 5 : 2, k3 = HEAT_S/3;          // coarser while animating (smooth frames), full detail once it settles
+    const gw = Math.ceil(size.x/HEAT_S), gh = Math.ceil(size.y/HEAT_S);
+    const F = this._f, L2 = this._l; F.width = L2.width = gw; F.height = L2.height = gh;
+    const fx = F.getContext('2d', {willReadFrequently:true}), lx = L2.getContext('2d');
+    const zoomFactor = 40075016.686/Math.pow(2, m.getZoom()+8);       // metres per px at the equator
+    const mids = Object.keys(MEM).filter(mid => MEM[mid].place && AREA_OF[PLACES[MEM[mid].place].area] && HEAT.w[mid] > .004);
+    // ONE DISTINCT STAIN PER MEMORY (Yael 15/11: the merged field read too abstract). Each memory gets its own field —
+    // a dark core on the exact place + its area outline, lightly blurred, spilling a little past the border — and its own
+    // contour washes. Stains overlap with multiply, so neighbours run into each other the way the washes in the drawing do.
+    const pairs = [];
+    for(const mid of mids) for(const fam of T2[mid]) pairs.push([mid, fam]);
+    for(const [mid, fam] of pairs){
+      const w = HEAT.w[mid], P = PLACES[MEM[mid].place], pt = m.latLngToContainerPoint(P.ll), mpp = zoomFactor*Math.cos(P.ll[0]*Math.PI/180);
+      const rings = areaRings(m, AREA_OF[P.area]);
+      let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const r of rings) for(const p of r){ x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x); y1=Math.max(y1,p.y); }
+      const span = Math.max(x1-x0, y1-y0)/HEAT_S, rnd = seeded(mid+fam);
+      // the region of the grid this stain can touch (its area + spill), so each stain only costs its own pixels
+      const pad = span*.25 + 12;
+      const gx0 = Math.max(0, Math.floor(Math.min(x0, pt.x)/HEAT_S - pad)), gy0 = Math.max(0, Math.floor(Math.min(y0, pt.y)/HEAT_S - pad));
+      const gx1 = Math.min(gw, Math.ceil(Math.max(x1, pt.x)/HEAT_S + pad)), gy1 = Math.min(gh, Math.ceil(Math.max(y1, pt.y)/HEAT_S + pad));
+      if(gx1 <= gx0 || gy1 <= gy0) continue;
+      // 1. this memory's ink
+      fx.globalCompositeOperation = 'source-over'; fx.clearRect(0,0,gw,gh); fx.globalCompositeOperation = 'lighter';
+      const grow = .3 + .7*w;
+      fx.filter = `blur(${Math.max(2, span*.04)}px)`;
+      fx.beginPath();
+      for(const r of rings){ r.forEach((p,k)=>{ const x=(pt.x+(p.x-pt.x)*grow)/HEAT_S, y=(pt.y+(p.y-pt.y)*grow)/HEAT_S; k?fx.lineTo(x,y):fx.moveTo(x,y); }); fx.closePath(); }
+      fx.fillStyle = `rgba(255,255,255,${.26*w})`; fx.fill('evenodd');
+      fx.filter = 'none';
+      const rc = Math.max(5, 950/mpp/HEAT_S) * (.45 + .55*w), cx = pt.x/HEAT_S, cy = pt.y/HEAT_S;
+      const sx = .7 + rnd()*.6, rot = rnd()*Math.PI;
+      fx.save(); fx.translate(cx,cy); fx.rotate(rot); fx.scale(sx, 1/sx);
+      const gr = fx.createRadialGradient(0,0,0,0,0,rc);
+      gr.addColorStop(0, `rgba(255,255,255,${.95*w})`); gr.addColorStop(.4, `rgba(255,255,255,${.6*w})`); gr.addColorStop(.8, `rgba(255,255,255,${.22*w})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      fx.fillStyle = gr; fx.fillRect(-rc,-rc,rc*2,rc*2); fx.restore();
+      const bw = gx1-gx0, bh = gy1-gy0;
+      const field = fx.getImageData(gx0, gy0, bw, bh).data;
+      // 2. organic edge: a gentle warp (fading near the core so it stays on the place) + a little grainy noise
+      const drift = HEAT.drift + rnd()*10, WARP = 10/k3, V = new Float32Array(bw*bh);
+      for(let yy=0, i=0; yy<bh; yy++) for(let xx=0; xx<bw; xx++, i++){
+        const f0 = field[i*4+3]/255; if(f0 < .015){ V[i] = 0; continue; }
+        const X = xx+gx0, Y = yy+gy0, amp = WARP*2*(1 - .6*Math.min(1, f0*1.6));   // cores flow a little too, but stay on their spot
+        const fxp = Math.min(bw-1.001, Math.max(0, xx + (noise(X*k3/18 + drift, Y*k3/18) - .5)*amp));
+        const fyp = Math.min(bh-1.001, Math.max(0, yy + (noise(X*k3/18 + 9.7, Y*k3/18 - drift) - .5)*amp));
+        const ix = fxp|0, iy = fyp|0, tx = fxp-ix, ty = fyp-iy, o = (iy*bw + ix)*4 + 3;   // bilinear: the warp never snaps to the grid
+        const f = ((field[o]*(1-tx) + field[o+4]*tx)*(1-ty) + (field[o+bw*4]*(1-tx) + field[o+bw*4+4]*tx)*ty)/255;
+        V[i] = f + (noise(X*k3/16 + drift, Y*k3/16) - .5)*.045;          // slow wobble only: clean, hand-cut contours
+      }
+      // 3. VECTOR washes (Yael 15/11: the edges were pixelated). The field is traced into contour polygons (d3-contour),
+      //    smoothed (Chaikin) and filled as paths at full screen resolution — clean edges at any zoom / pixel density.
+      if(WCON){ WC.stain(V, bw, bh, gx0, gy0, HEAT_S, mid, fam, fade(mid)); continue; }
+      const ST = STYLES[STYLE], ramp = WASH[fam];
+      const polys = d3.contours().size([bw, bh]).smooth(true).thresholds(ST.levels)(Array.from(V));
+      polys.forEach((geom, j)=>{
+        if(!geom.coordinates.length) return;
+        ctx.beginPath();
+        for(const poly of geom.coordinates) for(const ring of poly){
+          const pts = chaikin(chaikin(ring));
+          pts.forEach(([px,py],k)=>{ const x=(gx0+px)*HEAT_S, y=(gy0+py)*HEAT_S; k?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+          ctx.closePath();
+        }
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = ramp[ST.colours[j]]; ctx.globalAlpha = ST.fill*fade(mid);
+        if(ST.soft) ctx.filter = `blur(${ST.soft}px)`;
+        ctx.fill('evenodd');
+        ctx.filter = 'none';
+        if(ST.rim){ ctx.globalAlpha = ST.rim*fade(mid); ctx.strokeStyle = ramp[Math.min(4, ST.colours[j]+1)]; ctx.lineWidth = .8; ctx.stroke(); }
+      });
+    }
+    if(WCON){ WC.end(); return; }
+    // mottling: uneven pigment density inside the washes (styles B, C)
+    if(STYLES[STYLE].mottle){
+      ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = STYLES[STYLE].mottle;
+      ctx.fillStyle = ctx.createPattern(mottle(), 'repeat'); ctx.fillRect(0,0,size.x,size.y);
+    }
+    // the hand-drawn line work (style C): coast, Ayalon, Yarkon, city outlines, registration crosses, small labels
+    if(STYLES[STYLE].lines) drawLinework(ctx, m, size);
+    // 3. grain knocked out of the paint
+    ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 1;
+    ctx.globalAlpha = .55; ctx.fillStyle = devPattern(ctx, grain()); ctx.fillRect(0,0,size.x,size.y);
+    ctx.globalAlpha = 1;   // (dark granules tried 15/11 — read as grey pepper, dropped)
+    ctx.globalCompositeOperation = 'source-over';
+  },
+});
+const heat = new Heat();
+// ink targets follow the year slider; each change animates: spread out (older memories first) or pull back
+function heatRetarget(){
+  let order = 0;
+  const mids = Object.keys(MEM).sort((a,b)=>(YEAR[a]??0)-(YEAR[b]??0));
+  for(const mid of mids){
+    const want = (MEM[mid].place && inTime(mid)) ? 1 : 0;
+    HEAT.from[mid] = HEAT.w[mid] ?? 0; HEAT.target[mid] = want;
+    HEAT.delay = HEAT.delay || {}; HEAT.delay[mid] = want > HEAT.from[mid] ? (order++)*90 : 0;
+  }
+  HEAT.t0 = performance.now();
+  if(document.hidden){ for(const mid in HEAT.target) HEAT.w[mid] = HEAT.target[mid]; heat.redraw(); return; }   // no frames in a hidden tab: jump to the end
+  if(!HEAT.raf) HEAT.raf = requestAnimationFrame(heatTick);
+}
+function heatTick(now){
+  let busy = false;
+  for(const mid in HEAT.target){
+    const k = Math.min(1, Math.max(0, (now - HEAT.t0 - (HEAT.delay[mid]||0)) / HEAT.dur));
+    const e = 1 - Math.pow(1-k, 3);                                    // ease-out: fast pour, slow settle
+    HEAT.w[mid] = HEAT.from[mid] + (HEAT.target[mid] - HEAT.from[mid]) * e;
+    if(k < 1) busy = true;
+  }
+  HEAT.drift += .004;                                                   // the edges flow while the ink moves
+  heat.redraw();
+  HEAT.raf = busy ? requestAnimationFrame(heatTick) : 0;
+  if(!busy) heat.redraw();                                              // settled: redraw at full detail
+}
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(still) HEAT.dur = 1;
+
+function drawLayer(id){
+  areaGroup.clearLayers();
+  if(id==='t2'){ if(!map.hasLayer(heat)) heat.addTo(map); else heat.redraw(); return; }   // theme 2 = the watercolour heat map
+  if(map.hasLayer(heat)) map.removeLayer(heat);
+  if(id==='map') return;
+  // memories per city, in time order (oldest at the bottom of the stack)
+  const byArea = {};
+  for(const [mid,m] of Object.entries(MEM)){
+    if(!m.place || !inTime(mid)) continue;
+    const aid = PLACES[m.place].area; if(!AREA_OF[aid]) continue;
+    (byArea[aid] ||= []).push(mid);
+  }
+  // Tel Aviv (without Jaffa) turns white as soon as one of its regions holds a memory; the regions carry the fill
+  if(Object.keys(byArea).some(a=>a.startsWith('tlv-'))){
+    areaGroup.addLayer(area('tel-aviv', '#fff', {fillOpacity:1}));
+    areaGroup.addLayer(outline('tel-aviv'));
+  }
+  for(const [aid, mids] of Object.entries(byArea)){
+    mids.sort((a,b)=>(YEAR[a]??0)-(YEAR[b]??0));
+    if(id==='t1' || id==='t2') areaGroup.addLayer(area(aid, '#fff', {fillOpacity:.85}));     // paper under the patterns
+    const seen = {};
+    for(const mid of mids){
+      const m = MEM[mid];
+      if(id==='t1' && T1[mid]!=='none'){ const k=T1[mid]||'dots'; areaGroup.addLayer(area(aid, `url(#${shifted(k, seen[k]=(seen[k]??-1)+1)})`, {fillOpacity:fade(mid)})); }
+      if(id==='t2') for(const k of T2[mid]) areaGroup.addLayer(area(aid, `url(#${shifted(k, seen[k]=(seen[k]??-1)+1)})`, {fillOpacity:fade(mid)}));
+      // theme 3: the place photo; a place with no board photo uses the memory's own photo, so every memory shows (Yael 12/11)
+      if(id==='t3') areaGroup.addLayer(area(aid, PLACES[m.place].noPhoto ? `url(#${memPattern(mid)})` : `url(#pl-${m.place})`, {fillOpacity:STACK_ALPHA*fade(mid)}));
+      // theme 4: the material photo; a memory with no material uses its own photo (Yael 12/11)
+      if(id==='t4') areaGroup.addLayer(area(aid, m.mat ? `url(#mt-${m.mat})` : `url(#${memPattern(mid)})`, {fillOpacity:STACK_ALPHA*fade(mid)}));
+      if(id==='color' && PAL[mid]) areaGroup.addLayer(area(aid, `url(#${palPattern(mid)})`, {fillOpacity:STACK_ALPHA*fade(mid)}));
+    }
+    areaGroup.addLayer(outline(aid));
+  }
+}
+
+/* ── layers picker + legend ── */
+function previewHTML(id){
+  if(id==='map') return `<div class="pv map"></div>`;
+  if(id==='t1')  return `<div class="pv split"><div class="pv dash" style="position:static;border:0"></div><div class="pv dots" style="position:static;border:0"></div></div>`;
+  if(id==='t2')  return `<div class="pv" style="background:radial-gradient(ellipse 42% 36% at 36% 44%,#9c2f1e 0 18%,#f2843c 19% 46%,#f6e27a 47% 100%,transparent 101%) ,radial-gradient(ellipse 40% 38% at 64% 60%,#33236e 0 18%,#7f62cc 19% 46%,#cbb8ec 47% 100%,transparent 101%),#fff;background-blend-mode:multiply;opacity:.85"></div>`;   // a warm and a cool wash
+  if(id==='t3')  return `<div class="pv"><img src="${placeImg('yarkon-park')}" alt=""></div>`;
+  if(id==='t4')  return `<div class="pv"><img src="${matImg('painted-floor')}" alt=""></div>`;
+  if(id==='color') return `<div class="pv stripes">${(PAL.m05||[]).map(c=>`<i style="background:${c.hex};flex:${c.share}"></i>`).join('')}</div>`;
+}
+const LEGENDS = {   // only layers with a real key get a legend (Yael 12/11)
+  t1:`<span class="it"><span class="sw dash"></span>הורים וילדים</span><span class="it"><span class="sw dots"></span>נכדים וסבים</span>`,
+  t2:`<span class="ramp"><span class="it"><span class="wr">${WASH.dash.slice(0,4).map(c=>`<i style="background:${c}"></i>`).join('')}</span>יפתח</span><span class="it"><span class="wr">${WASH.diag.slice(0,4).map(c=>`<i style="background:${c}"></i>`).join('')}</span>יעל</span><span class="it"><span class="wr">${WASH.gp.slice(0,4).map(c=>`<i style="background:${c}"></i>`).join('')}</span>סבא</span><span class="it more">← יותר זיכרונות</span></span>`,
+};
+const panel = document.getElementById('panel'), layersEl = document.getElementById('layers'), legend = document.getElementById('legend');
+let current = 'map';
+function renderPanel(){
+  panel.innerHTML = LAYERS.map(l=>`<button class="opt" data-l="${l.id}" aria-pressed="${l.id===current}">${previewHTML(l.id)}<span class="t">${l.label}</span></button>`).join('');
+}
+function setLayer(id){
+  current = id;
+  setBase(id!=='map');          // street names only on the plain white map
+  document.body.classList.toggle('paper', id==='t2');
+  document.body.classList.toggle('lines', id==='t2' && STYLES[STYLE].lines);
+  drawLayer(id);
+  renderPanel();
+  // the big button previews the layer you'd go back to (like Google's map/satellite tile)
+  // the big button shows the active layer's preview (on the white map it shows a theme, inviting the switch)
+  const old = document.getElementById('layerBtnPv');
+  old.insertAdjacentHTML('afterend', previewHTML(id==='map'?'t3':id)); old.remove();
+  old.nextElementSibling; document.querySelector('#layerBtn > .pv').id = 'layerBtnPv';
+  legend.innerHTML = LEGENDS[id]||''; legend.classList.toggle('on', !!LEGENDS[id]);
+  const u = new URL(location); id==='map' ? u.searchParams.delete('layer') : u.searchParams.set('layer', id); history.replaceState(null,'',u);
+}
+panel.addEventListener('click', e=>{ const b=e.target.closest('.opt'); if(b) setLayer(b.dataset.l); });
+function toggleLayers(open){
+  open = open ?? !layersEl.classList.contains('open');
+  layersEl.classList.toggle('open', open);
+  document.getElementById('layerBtn').setAttribute('aria-expanded', String(open));
+}
+document.getElementById('layerBtn').addEventListener('click', e=>{ e.stopPropagation(); toggleLayers(); });
+// a click anywhere else (map, chips, timeline) also closes it
+document.addEventListener('click', e=>{ if(layersEl.classList.contains('open') && !layersEl.contains(e.target)) toggleLayers(false); });
+
+/* ── chips ── */
+document.querySelectorAll('.chip').forEach(c=>c.addEventListener('click', ()=>{
+  document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed', String(x===c)));
+  map.flyToBounds(VIEWS[c.dataset.go].bounds, {padding:[60,60], duration:1.2});
+}));
+
+/* ── fullscreen ── */
+const lb=document.getElementById('lb'), lbimg=document.getElementById('lbimg');
+function openPhoto(id, place){
+  lbimg.src = thumb(id);
+  document.getElementById('lbwhere').textContent = CAPTION[id] || [place, YEAR[id]!=null ? decade(YEAR[id]) : ''].filter(Boolean).join(' · ');
+  const words = WORDS[id] || META[id] || '';
+  document.getElementById('lbwhat').textContent = words;
+  lb.scrollTop = 0;
+  lb.classList.add('on'); document.getElementById('lbx').focus();
+}
+function closePhoto(){ lb.classList.remove('on'); }
+document.getElementById('lbx').onclick = closePhoto;
+addEventListener('keydown', e=>{ if(e.key==='Escape') { closePhoto(); layersEl.classList.remove('open'); } });
+
+/* ── timeline ── */
+const known = Object.values(YEAR).filter(y=>y!=null);
+// 15/11 (Yael): the slider moves YEAR BY YEAR (memories arrive in the year they happened); only decades are labelled.
+const FROM = Math.floor((known.length ? Math.min(...known) : 1960)/10)*10, TO = Math.max(new Date().getFullYear(), ...known);
+const yr = document.getElementById('year');
+yr.min = FROM; yr.max = TO; yr.step = 1; yr.value = TO;
+const decade = y => y>=2000 ? `שנות ה־${y}` : `שנות ה־${String(y).slice(2)}`;
+const count = y => Object.values(YEAR).filter(v=>v===y).length;
+// one tick per decade; the number under it = how many memories are from that decade
+// one clickable tick per decade (Yael 12/11) — click jumps the slider there
+const ticks = document.getElementById('ticks');
+ticks.innerHTML = Array.from({length:Math.floor((TO-FROM)/10)+1},(_,i)=>{ const y=FROM+i*10;
+  return `<button type="button" data-y="${y}" aria-pressed="false" aria-label="${decade(y)}" style="right:calc(6px + (100% - 12px) * ${(y-FROM)/(TO-FROM)})">${y>=2000?y:"'"+String(y).slice(2)}</button>`; }).join('');
+ticks.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; yr.value=b.dataset.y; applyTime(); });
+function inTime(mid){ return YEAR[mid]==null || YEAR[mid] <= +yr.value; }
+// 15/11 (Yael): a memory fades with the years since it happened — 1 in its own year, down to .3 across the whole timeline
+function fade(mid){
+  if(YEAR[mid]==null) return 1;
+  const cur = +document.getElementById('year').value;
+  return 1 - .7*Math.min(1, Math.max(0, cur - YEAR[mid])/(TO-FROM));
+}
+function applyTime(){
+  yr.setAttribute('aria-valuetext', String(yr.value));
+  ticks.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.y===Math.floor(+yr.value/10)*10)));
+  for(const mk of markers){ const el = mk.getElement(); if(!el) continue; el.classList.toggle('later', !inTime(mk.memId)); el.style.opacity = inTime(mk.memId) ? fade(mk.memId) : ''; }
+  if(current==='t2' && map.hasLayer(heat)) heatRetarget(); else drawLayer(current);
+}
+yr.addEventListener('input', applyTime);
+
+/* ── start: palettes, then the requested layer (?layer= or v1/v2's ?theme=n) ── */
+fetch('../palettes.json').then(r=>r.json()).then(p=>{ PAL=p; }).catch(()=>{}).finally(()=>{
+  const fromTheme = {1:'t1',2:'t2',3:'t3',4:'t4'}[q.get('theme')];
+  setLayer(LAYERS.some(l=>l.id===q.get('layer')) ? q.get('layer') : (fromTheme||'t2'));
+  applyTime();
+});
+
+/* ════ v4 interface logic (Yael 22/11) ════ */
+// English place names for the card (the map's own labels stay Hebrew)
+const PLACE_EN = {'hatachtit':'Hatachtit Café','wadi-shiach-orchard':'Wadi Shiach Orchard, Haifa','yarkon-park':'Yarkon Park','klay-8-givatayim':'Klay 8, Givatayim',
+  'yaavetz-2a':'Yaavetz 2A','matalon-70':'Matalon 70','shalom-tower':'Shalom Tower','hatikva':'Hatikva','ibn-gabirol':'Ibn Gabirol','ramat-gan':'Ramat Gan','berlin':'Berlin',
+  'masada-school':'Masada School, Givatayim','ort-givatayim':'ORT Givatayim','lebanon':'Lebanon','technion-hadar':'Old Technion, Hadar','supreme-court':'Supreme Court, Jerusalem',
+  'shefayim':'Shefayim','arlozorov-67':'Arlozorov 67, Ramat Gan','dan-caesarea':'Dan Caesarea','minhal':'College of Management, Rishon LeZion',
+  'khiva':'Khiva, Uzbekistan','kaplan':'Kaplan Street','kerem-hateimanim':'Kerem HaTeimanim'};
+// WHO is in each photo and WHO took it — to be filled in from Yael (a row stays hidden until it has a name)
+const PEOPLE = {};   // e.g. m13:['Iftach Issacharov','Rashi Issacharov']
+const SHOT_BY = {};  // e.g. m13:'Iftach Issacharov'
+
+const v4mem = document.getElementById('v4mem'), v4img = document.getElementById('v4img');
+openPhoto = function(id){
+  const m = MEM[id], P = m.place && PLACES[m.place];
+  const ph = document.getElementById('v4photo'); ph.src = thumb(id); v4img.classList.add('photo');
+  document.getElementById('v4yr').textContent = YEAR[id] != null ? YEAR[id] : 'Undated';
+  document.getElementById('v4place').textContent = P ? (PLACE_EN[m.place] || P.name) : '';
+  const ppl = PEOPLE[id] || [], by = SHOT_BY[id] ? [].concat(SHOT_BY[id]) : [];
+  document.getElementById('v4in').innerHTML = ppl.map(n=>`<span>${n}</span>`).join(''); document.getElementById('v4inrow').hidden = !ppl.length;
+  document.getElementById('v4by').innerHTML = by.map(n=>`<span>${n}</span>`).join(''); document.getElementById('v4byrow').hidden = !by.length;
+  document.getElementById('v4text').textContent = WORDS[id] || META[id] || '';
+  v4mem.classList.add('on'); v4mem.scrollTop = 0;
+};
+closePhoto = function(){ v4mem.classList.remove('on'); };
+document.getElementById('v4x').onclick = closePhoto;
+
+// legend (watercolour): each pigment at three densities
+WASH.gp = WASH.gp || []; for(const [k, c] of Object.entries(window.WC_PIGMENT || {})){ WASH[k] = WASH[k].slice(); [[1,.45],[2,.9],[3,1.5]].forEach(([i,p])=>{ WASH[k][i] = 'rgb(' + c.map(v=>Math.round(255*Math.pow(v,p))).join(',') + ')'; }); }
+// legend: each person's three wash colours, overlapping like the wireframe's bars (0–156, 52–156, 104–156)
+document.querySelectorAll('.v4-legend .bars').forEach(b=>{
+  const r = WASH[b.dataset.fam];
+  b.innerHTML = [[0,156,1],[52,104,2],[104,52,3]].map(([l,w,k])=>`<i style="left:${l}px;width:${w}px;background:${r[k]}"></i>`).join('');
+});
+
+// timeline: past on the left, present on the right; a tick for every year that holds a memory
+const tEl = document.getElementById('v4time'), tNow = document.getElementById('v4now'), tYear = document.getElementById('v4year');
+const Y0 = +yr.min, Y1 = +yr.max, PADL = 14, PADR = 14;
+const xOf = y => PADL + (y - Y0)/(Y1 - Y0) * (tEl.clientWidth - PADL - PADR);
+const yOf = x => Math.round(Y0 + Math.min(1, Math.max(0, (x - PADL)/(tEl.clientWidth - PADL - PADR))) * (Y1 - Y0));
+function drawTicks(){
+  const years = [...new Set(Object.values(YEAR).filter(v=>v!=null))];
+  document.getElementById('v4ticks').innerHTML = years.map(y=>`<i class="tick" style="left:${xOf(y)}px" title="${y}"></i>`).join('');
+  tNow.style.left = xOf(+yr.value) + 'px';
+}
+let shown = +yr.value, raf = 0;
+function countTo(){                                   // the year number runs toward the chosen year
+  const target = +yr.value, d = target - shown;
+  shown = Math.abs(d) < .5 ? target : shown + d*.22;
+  tYear.textContent = Math.round(shown);
+  raf = shown === target ? 0 : requestAnimationFrame(countTo);
+}
+function setYear(y){
+  if(+yr.value === y) return;
+  yr.value = y; tNow.style.left = xOf(y) + 'px'; tEl.setAttribute('aria-valuenow', y);
+  applyTime(); if(!raf) raf = requestAnimationFrame(countTo);
+}
+tEl.setAttribute('aria-valuemin', Y0); tEl.setAttribute('aria-valuemax', Y1); tEl.setAttribute('aria-valuenow', yr.value);
+let drag = false;
+const at = e => setYear(yOf((e.clientX - tEl.getBoundingClientRect().left)/K));
+tEl.addEventListener('pointerdown', e=>{ drag = true; tEl.setPointerCapture(e.pointerId); at(e); });
+tEl.addEventListener('pointermove', e=>{ if(drag) at(e); });
+tEl.addEventListener('pointerup', ()=>{ drag = false; });
+tEl.addEventListener('keydown', e=>{
+  const k = {ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1, PageDown:-10, PageUp:10}[e.key];
+  if(k){ e.preventDefault(); setYear(Math.min(Y1, Math.max(Y0, +yr.value + k))); }
+  if(e.key==='Home'){ e.preventDefault(); setYear(Y0); } if(e.key==='End'){ e.preventDefault(); setYear(Y1); }
+});
+tYear.textContent = yr.value; drawTicks();
+
+// scale the stage; on phones (< 760px) the stage is not scaled and the mobile rules take over
+const stage = document.getElementById('v4stage'); let K = 1;
+function scaleStage(){
+  K = innerWidth > 760 ? Math.min(innerWidth/1441, innerHeight/836) : 1;
+  stage.style.transform = `scale(${K})`; stage.style.width = innerWidth/K + 'px'; stage.style.height = innerHeight/K + 'px';
+}
+// frame the map exactly like the wireframe: two markers pinned to where the frame shows them (frame px, 1441×836):
+// פארק הירקון at (854, 233), the first square at התקווה at (731, 575)
+function fitV4(){
+  scaleStage(); drawTicks(); map.invalidateSize();   // ticks need the timeline's final width
+  if(innerWidth <= 760){ map.fitBounds(START, {padding:[20,20]}); return; }
+  const A = PLACES['yarkon-park'].ll, B = PLACES['hatikva'].ll, pa = [854*K, 233*K], pb = [731*K, 575*K];
+  const z0 = 10, a0 = map.project(A, z0), b0 = map.project(B, z0);
+  const z = z0 + Math.log2(Math.hypot(pa[0]-pb[0], pa[1]-pb[1]) / a0.distanceTo(b0));
+  const a = map.project(A, z), c = a.add(L.point(innerWidth/2 - pa[0], innerHeight/2 - pa[1]));
+  map.setView(map.unproject(c, z), z, {animate:false});
+  if(window.V4_CLOSE) V4_CLOSE(K);   // closer opening view (blocks.js)
+}
+map.options.zoomSnap = 0;                              // exact framing (Leaflet would round to .25)
+fitV4(); setTimeout(fitV4, 120); addEventListener('load', () => setTimeout(fitV4, 50));
+if(q.get('open') && MEM[q.get('open')]) openPhoto(q.get('open'));   // ?open=m13 — for renders / sharing a memory addEventListener('resize', ()=>{ scaleStage(); drawTicks(); });
+</script>
+</body>
+</html>
