@@ -393,7 +393,7 @@
     }
     const tab = (id, label) => `<a href="#" data-pal="${id}" style="color:${PAL === id ? '#111' : '#9a9a9a'};text-decoration:none">${label}</a>`;
     const ctab = id => `<a href="#" data-col="${id}" style="color:${SET === id ? '#111' : '#9a9a9a'};text-decoration:none">${SETS[id].label}</a>`;
-    const units = [['atlas','Atlas'],['blocks','Blocks'],['grid','Grid'],['hexdots','Dots']]   // round 3: blocks + grid; then the atlas
+    const units = []   // round 3: blocks + grid; then the atlas
       .map(([u, l]) => `<a href="${u}.html?pal=${PAL}&col=${SET}" style="color:${u === UNIT ? '#111' : '#9a9a9a'};text-decoration:none">${l}</a>`).join(' · ');
     return `<div style="display:flex;flex-direction:column;gap:8px;font-size:12px;width:100%">
       <div style="display:flex;gap:10px">${tab('who','Who × how much')}${tab('iy','Iftach × Yael')}${tab('three','Three')}</div>
