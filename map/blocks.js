@@ -410,18 +410,18 @@
     lg.style.height = 'auto'; lg.style.width = '300px';
     const scaleRow = lg.lastElementChild && lg.lastElementChild.querySelector('#sclB') ? lg.lastElementChild : null;
     // Yael 26/11: on the atlas the whole key moves to the LEFT column, into the empty space above the timeline; only the scale and
-    // the north arrow stay bottom-right. While a memory card is open the key steps aside (the card needs the column).
+    // the north arrow stay bottom-right. It STAYS while a memory card is open (Yael 26/11) — the card takes the space between title and key.
     let T = lg;
     const left = document.querySelector('.v4-left'), time = document.querySelector('.v4-time');
     if(UNIT === 'atlas' && left && time && scaleRow){
       T = document.createElement('div'); T.className = 'card v4-key'; left.insertBefore(T, time);
       lg.style.width = 'auto';
       document.head.insertAdjacentHTML('beforeend', '<style>.v4-key{flex:none;background:#fff;padding:22px 26px;pointer-events:auto;margin-top:auto}'
-        + '.v4-key + .v4-time{margin-top:0!important} .v4-mem.on ~ .v4-key{display:none} .v4-mem.on ~ .v4-key + .v4-time{margin-top:auto!important}</style>');
+        + '.v4-key + .v4-time{margin-top:0!important}</style>');
     }
     // phones: no room for a separate scale card — the scale + north go to the bottom of the key card
     const phone = () => innerWidth <= 760;
-    const place = () => { if(!scaleRow || T === lg) return; if(phone()){ T.appendChild(scaleRow); lg.style.display = 'none'; } else { lg.innerHTML = ''; lg.appendChild(scaleRow); lg.style.display = ''; } };
+    const place = () => { if(!scaleRow || T === lg) return; if(phone()){ T.appendChild(scaleRow); lg.style.display = 'none'; } else { lg.innerHTML = ''; lg.appendChild(scaleRow); lg.style.display = ''; } scaleRow.style.gap = '40px'; };   // Yael 26/11: room between the scale and the north arrow
     addEventListener('resize', place);
     const draw = () => { T.innerHTML = legendHTML(); if(scaleRow){ if(T === lg) lg.appendChild(scaleRow); else place(); }
       T.querySelectorAll('[data-pal]').forEach(a => a.onclick = e => { e.preventDefault(); PAL = a.dataset.pal;

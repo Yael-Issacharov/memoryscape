@@ -14,6 +14,9 @@
     #v4mem .v4-text{font-size:11.25px} @media (max-width:760px){ #v4mem .v4-text{font-size:10.5px} }
     /* Yael 26/11: halved — heading → text gap 24 → 12, the margins round the photo (card padding 26 → 13, photo → heading 22 → 11), the ✕ 30 → 15 (icon 24 → 12, inset 6 → 3) */
     #v4mem{padding:13px!important;gap:11px!important} #v4mem .v4-info{gap:12px}
+    /* Yael 26/11: the key stays under an open card, so the card has less room — the PHOTO gives way first (189 px down to 60), the
+       number · year · place and the description always show */
+    #v4mem .v4-img{flex:0 1 189px!important;height:auto!important;min-height:60px} #v4mem .v4-info{flex:none}
     #v4mem .v4-img.photo .v4-x{width:15px;height:15px;left:3px;top:3px} #v4mem .v4-x img{width:12px;height:12px}
     .mem-icon .mem:not(.mem-addr) img{display:block!important;position:absolute;left:50%;bottom:calc(100% + 6px);width:64px!important;height:64px!important;
       object-fit:cover;transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity .18s ease;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.28);background:#eee}
