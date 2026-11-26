@@ -49,7 +49,7 @@
     drought:   {label:'Drought',   grey:'#fde6ad', hatch:'#5a1078', who:['#f26a1f','#e0262e','#9b1fc2'],
                 iy:['#fde6ad','#f26a1f','#c2187a','#7f17b8'], three:{1:'#f26a1f',2:'#e0262e',4:'#9b1fc2',3:'#ea4524',5:'#c2187a',6:'#b01e8a',7:'#7a0fa8'}},
   };
-  let SET = SETS[q.get('col')] ? q.get('col') : (CFG.unit === 'atlas' ? 'atlas' : 'manhattan');   // drought = an option only (Yael: "this version's colours")
+  let SET = CFG.unit === 'atlas' ? 'atlas' : (SETS[q.get('col')] ? q.get('col') : 'manhattan');   // Yael 26/11: keep only the Atlas colours — the colour-set row is gone (round 7 frozen: blocks-v7.js)   // drought = an option only (Yael: "this version's colours")
   let GREY, WHO, IY, T3, HATCH;
   const useSet = () => { const S = SETS[SET]; GREY = hex(S.grey); HATCH = hex(S.hatch); WHO = S.who.map(hex);
     IY = {c00:hex(S.iy[0]), c10:hex(S.iy[1]), c01:hex(S.iy[2]), c11:hex(S.iy[3])}; T3 = {}; for(const k in S.three) T3[k] = hex(S.three[k]); };
@@ -167,6 +167,7 @@
     // instead of a distance blur, each memory marks REAL areas — its municipal neighbourhood (hoods.js; outside Tel Aviv its
     // town) in a PALE shade, deeper with more memories there, and the exact block its place stands on in the FULL shade.
     // A block belongs to a neighbourhood when ≥ half of it lies inside. ?area=field brings back the blur.
+    const IG = window.INTERGEN || null, GM = new Uint8Array(n);       // Yael 26/11: generations per block (intergen-a|b|c pages)
     const DEP = new Float32Array(n).fill(.5);                        // depth 0–1 per block (the dots' size)
     const GB = new Array(n), GF = new Float32Array(n), GP = new Float32Array(n), GR = new Float32Array(n), OWNB = new Uint8Array(n); let DG = null, DGW = 0;   // round 4e: per-pixel gradient inside neighbourhoods
     if(AREA === 'hood'){
@@ -181,16 +182,17 @@
       for(const mid in MEM){ const mm = MEM[mid]; if(!mm.place || !PLACES[mm.place]) continue;
         const w = (HEAT.w[mid] || 0)*fade(mid); if(w < .004) continue;
         const ww = [0,0,0]; for(const f of (T2[mid] || [])) ww[FAM[f] ?? 1] += w;
-        const add = (key, feats, tier) => { const U = units[key] || (units[key] = {feats, tier, w:[0,0,0], k:0}); U.k++; for(let j = 0; j < 3; j++) U.w[j] += ww[j]; };
+        const gm = IG ? IG.gen(mid) : 0;
+        const add = (key, feats, tier) => { const U = units[key] || (units[key] = {feats, tier, w:[0,0,0], k:0, g:0}); U.k++; U.g |= gm; for(let j = 0; j < 3; j++) U.w[j] += ww[j]; };
         const hood = HAS_HOODS && HOOD_OF[mm.place];
         if(hood && HOODS[hood]){ add('h:' + hood, [HOODS[hood]], 2); add('city:tlv', TLV, 1); }
         else { const a = PLACES[mm.place].area; if(AREA_OF[a]) add('city:' + a, [AREA_OF[a]], 1); }
-        const pt = m.latLngToContainerPoint(PLACES[mm.place].ll); own.push({x:pt.x*s, y:pt.y*s, w:ww});
+        const pt = m.latLngToContainerPoint(PLACES[mm.place].ll); own.push({x:pt.x*s, y:pt.y*s, w:ww, g:gm});
       }
       const st = Math.max(1, Math.round(s)), tot = new Uint32Array(n);
       const cxs = new Float32Array(n), cys = new Float32Array(n);
       for(let y = 0; y < H; y += st) for(let x = 0; x < W; x += st){ const l = lab[y*W + x]; if(l >= 0){ tot[l]++; cxs[l] += x; cys[l] += y; } }
-      const V = [null, new Float32Array(n*3), new Float32Array(n*3)], K = [null, new Float32Array(n), new Float32Array(n)], TIER = new Uint8Array(n), INTLV = new Uint8Array(n);
+      const GMH = new Uint8Array(n), V = [null, new Float32Array(n*3), new Float32Array(n*3)], K = [null, new Float32Array(n), new Float32Array(n)], TIER = new Uint8Array(n), INTLV = new Uint8Array(n);
       const hc = document.createElement('canvas'); hc.width = W; hc.height = H; const hx = hc.getContext('2d', {willReadFrequently:true});
       for(const key in units){ const U = units[key];
         hx.setTransform(1,0,0,1,0,0); hx.clearRect(0, 0, W, H); hx.setTransform(s,0,0,s,0,0); hx.beginPath();
@@ -202,7 +204,7 @@
         const d = hx.getImageData(bx0, by0, bx1 - bx0, by1 - by0).data, bw = bx1 - bx0, hit = new Map();
         for(let y = by0; y < by1; y += st) for(let x = bx0; x < bx1; x += st){ if(d[((y - by0)*bw + (x - bx0))*4 + 3] < 128) continue;
           const l = lab[y*W + x]; if(l >= 0) hit.set(l, (hit.get(l) || 0) + 1); }
-        for(const [l, h] of hit) if(h >= tot[l]*.5){ if(key === 'city:tlv') INTLV[l] = 1; TIER[l] = Math.max(TIER[l], U.tier); K[U.tier][l] += U.k; for(let j = 0; j < 3; j++) V[U.tier][l*3+j] += U.w[j]; }
+        for(const [l, h] of hit) if(h >= tot[l]*.5){ if(key === 'city:tlv') INTLV[l] = 1; else GMH[l] |= U.g; TIER[l] = Math.max(TIER[l], U.tier); K[U.tier][l] += U.k; for(let j = 0; j < 3; j++) V[U.tier][l*3+j] += U.w[j]; }
       }
       const full = w => { const t = w[0] + w[1] + w[2]; return t > 0 ? pal(w.map(v => v/t*5)) : null; };   // the person mix at full depth
       const mppS = 40075016.686/Math.pow(2, m.getZoom() + 8)*Math.cos(m.getCenter().lat*Math.PI/180)/s;  // metres per device px
@@ -228,13 +230,15 @@
         // smooth fall-off (the version she picked); the ring bands (4f) and the per-pixel fade (4e) are retired
         const f = T === 2 ? 1 - (1 - Math.min(.55, .4 + .05*(K[2][l] - 1)))*sm(dm/900) : .1 + .45*(1 - sm(dm/800));
         RC[l] = [...mix(GREY, col, f), col[3]]; DEP[l] = f;
+        // generations: the whole neighbourhood; outside Tel Aviv only the town's blocks within 800 m of a memory that spans generations
+        if(IG) GM[l] = T === 2 ? GMH[l] : INTLV[l] ? 0 : (() => { let bd = 1e12; for(const o of own){ if(!IG.multi(o.g)) continue; const dx = o.x - cxs[l]/tot[l], dy = o.y - cys[l]/tot[l]; bd = Math.min(bd, dx*dx + dy*dy); } return Math.sqrt(bd)*mppS < 800 ? GMH[l] : 0; })();
         if(false) GB[l] = col;
         if(T === 2){ GP[l] = 1; GF[l] = fmin; GR[l] = 900; }
         else if(INTLV[l]){ GP[l] = .32; GF[l] = .1; GR[l] = 700; }
         else { GP[l] = .55; GF[l] = .1; GR[l] = 800; }
         MIX[l] = (w[0] > 0 ? 1 : 0) + (w[1] > 0 ? 1 : 0) + (w[2] > 0 ? 1 : 0) > 1 ? 1 : 0; }
       const OW = new Map();
-      for(const o of own){ const l = labAt(o.x, o.y); if(l < 0) continue; const a = OW.get(l) || [0,0,0]; for(let j = 0; j < 3; j++) a[j] += o.w[j]; OW.set(l, a); }
+      for(const o of own){ const l = labAt(o.x, o.y); if(l < 0) continue; GM[l] |= o.g; const a = OW.get(l) || [0,0,0]; for(let j = 0; j < 3; j++) a[j] += o.w[j]; OW.set(l, a); }
       for(const [l, w] of OW){ const col = full(w); if(col){ RC[l] = col; DEP[l] = 1; OWNB[l] = 1; } }
     }
 
@@ -295,7 +299,7 @@
       const pk = document.createElement('canvas'); pk.width = W; pk.height = H; const px = pk.getContext('2d', {willReadFrequently:true}); px.fillStyle = '#000';
       for(const f of feats(gl, /^(park|landcover_wood)$/)){ px.beginPath(); trace(px, gl, f.geometry, s); px.fill('evenodd'); }
       const pd = px.getImageData(0, 0, W, H).data;
-      for(let i = 0; i < W*H; i++){ const l = lab[i]; if(l >= 0 && ON[l] && pd[i*4 + 3] < 128){ const col = OWNB[l] ? RC[l] : colAt(l, i % W, (i / W) | 0); od[i*4] = col[0]; od[i*4+1] = col[1]; od[i*4+2] = col[2]; od[i*4+3] = 255; } }
+      for(let i = 0; i < W*H; i++){ const l = lab[i]; if(l >= 0 && ON[l] && pd[i*4 + 3] < 128){ let col = OWNB[l] ? RC[l] : colAt(l, i % W, (i / W) | 0); if(IG && IG.on && IG.px) col = IG.px(col, GM[l], i % W, (i / W) | 0, s, OWNB[l]); od[i*4] = col[0]; od[i*4+1] = col[1]; od[i*4+2] = col[2]; od[i*4+3] = 255; } }
       gaps();
       c.putImageData(img, 0, 0);
       c.globalCompositeOperation = 'source-atop'; c.lineCap = c.lineJoin = 'round';
@@ -397,8 +401,7 @@
       .map(([u, l]) => `<a href="${u}.html?pal=${PAL}&col=${SET}" style="color:${u === UNIT ? '#111' : '#9a9a9a'};text-decoration:none">${l}</a>`).join(' · ');
     return `<div style="display:flex;flex-direction:column;gap:8px;font-size:12px;width:100%">
       <div style="display:flex;gap:10px">${tab('who','Who × how much')}${tab('iy','Iftach × Yael')}${tab('three','Three')}</div>
-      <div style="display:flex;gap:10px">${ctab('drought')}${ctab('atlas')}${ctab('manhattan')}${ctab('heat')}${ctab('teal')}</div>
-      ${body}${window.ATLAS_SIGNS || ''}<div style="font-size:11px">${units}</div></div>`;
+      ${body}${window.INTERGEN ? INTERGEN.legend() : ''}${window.ATLAS_SIGNS || ''}<div style="font-size:11px">${units}</div></div>`;
   }
   addEventListener('load', () => {
     const lg = document.querySelector('.v4-legend'); if(!lg) return;
@@ -408,7 +411,8 @@
       lg.querySelectorAll('[data-pal]').forEach(a => a.onclick = e => { e.preventDefault(); PAL = a.dataset.pal;
         const u = new URL(location.href); u.searchParams.set('pal', PAL); history.replaceState(null, '', u); draw(); schedule(); });
       lg.querySelectorAll('[data-col]').forEach(a => a.onclick = e => { e.preventDefault(); SET = a.dataset.col; useSet();
-        const u = new URL(location.href); u.searchParams.set('col', SET); history.replaceState(null, '', u); draw(); schedule(); }); };
+        const u = new URL(location.href); u.searchParams.set('col', SET); history.replaceState(null, '', u); draw(); schedule(); });
+      lg.querySelectorAll('[data-ig]').forEach(a => a.onclick = e => { e.preventDefault(); INTERGEN.on = !INTERGEN.on; INTERGEN.apply && INTERGEN.apply(); draw(); schedule(); }); };
     draw();
     const hook = () => { const gl = window.STAINS_GL; if(!gl) return setTimeout(hook, 100); gl.on('idle', schedule); schedule(); };
     hook();

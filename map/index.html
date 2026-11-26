@@ -324,9 +324,11 @@ body.paper .tiles-bare{opacity:1!important;filter:none!important}   /* watercolo
 <script src="hoods.js?v=1"></script>
 <script>window.BLOCKS = {unit:"atlas"};</script>
 <script src="stains.js?v=14"></script>
-<script src="numbered.js?v=3"></script>
+<script src="numbered.js?v=4"></script>
 <script src="atlas.js?v=6"></script>
-<script src="blocks.js?v=30"></script>
+<script>window.INTERGEN = {mode:'a', on:false, choose:false};</script>
+<script src="intergen.js?v=6"></script>
+<script src="blocks.js?v=32"></script>
 <script src="https://unpkg.com/d3-array@3.2.4/dist/d3-array.min.js"></script>
 <script src="https://unpkg.com/d3-contour@4.0.2/dist/d3-contour.min.js"></script>
 <script>
@@ -462,26 +464,35 @@ const T2 = {m01:['dash'],m03:['dash','gp'],m04:['dash'],m07:['dash'],m02:['diag'
   m11:['dash'], m12:['dash'], m13:['dash','gp'], m14:['dash','gp'], m15:['dash'], m17:['dash'], m18:['dash'], m19:['dash'], m20:['dash'], m21:['dash','gp'], m22:['dash'], m23:['dash'], m24:['dash','diag'], m26:['dash'], m27:['dash'], m28:['dash','diag'], m29:['dash']};
 const MAT_NAME = {'gold-tile':'מרצפת זהב','sidewalk':'מדרכה','painted-floor':'רצפה מצויירת','grass':'דשא','sesame-floor':'רצפת שומשום','asphalt':'אספלט'};
 /*EDITS>*/ (function(){   // Yael 24/11 — memory edits (numbers = the map's numbers on 24/11)
-  window.MEM_NUM = {m02:1,m28:2,m19:3,m20:4,m03:5,m21:6,m14:7,m23:8,m06:9,m07:10,m24:11,m09:12,m29:13,m17:14,m04:15,m18:16,
-                    m01:17,m26:18,m10:19,m05:20,m08:21,m11:22,m12:23,m13:24,m15:25,m27:26,m22:27};   // fixed: never renumber
+  window.MEM_NUM = {m13:1,m12:2,m04:3,m15:4,m17:5,m18:6,m19:7,m20:8,m03:9,m14:10,m21:11,m22:12,m23:13,m07:14,m24:15,m26:16,m01:17,m28:18,m02:19,m27:20,m06:21,m09:22,m05:23,m10:24,m08:25};   // Yael 26/11: CHRONOLOGICAL (oldest = 1); before: m02:1 … m22:27 by place   // fixed: never renumber
   for(const mid of ['m29', 'm11']){ delete MEM[mid]; delete YEAR[mid]; delete T2[mid]; }   // 13 Kaplan 2023 · 22 Hatikva 1948: removed
   MEM.m04.place = 'hatikva';        // 15: Kerem HaTeimanim → Hatikva (card: 15 · שכונת התקווה · 1963; text unchanged)
   YEAR.m12 = 1960;                  // 23: year unknown → 1960
 })(); /*<EDITS*/
-/*ADDR>*/ (function(){   // Yael's homes — rounded points, no addresses (public site)
-  const A = [['home-1','בית',[32.082,34.81],'ramat-gan',1995],
-             ['home-2','בית',[32.078,34.808],'givatayim',2008],
-             ['home-3','בית',[32.062,34.778],'tlv-center',2016],
-             ['home-4','בית',[32.05,34.756],'tlv-south',2017],
-             ['home-5','בית',[32.058,34.772],'tlv-south',2018],
-             ['home-6','בית',[32.058,34.776],'tlv-south',2020]];
+/*ADDR>*/ (function(){   // Yael's own homes (24/11) + Iftach's homes and offices (26/11) — see make-v4.py
+  // rows = place, name, lat/lng, area, year, whose · an address on an existing memory place gets the colour but no extra circle
+  const A = [['home-1','בית',[32.082,34.81],'ramat-gan',1995,'diag'],
+             ['klay-8-givatayim',null,null,'givatayim',2008,'diag'],
+             ['home-3','בית',[32.062,34.778],'tlv-center',2016,'diag'],
+             ['home-4','בית',[32.05,34.756],'tlv-south',2017,'diag'],
+             ['home-5','בית',[32.058,34.772],'tlv-south',2018,'diag'],
+             ['home-6','בית',[32.058,34.776],'tlv-south',2020,'diag'],
+             ['home-7','בית',[32.082,34.774],'tlv-center',1990,'dash'],
+             ['home-8','בית',[32.076,34.774],'tlv-center',1993,'dash'],
+             ['home-9','בית',[32.062,34.812],'givatayim',1970,'dash'],
+             ['klay-8-givatayim',null,null,'givatayim',2008,'dash'],
+             ['home-11','משרד',[32.092,34.776],'tlv-center',1999,'dash'],
+             ['home-12','משרד',[32.086,34.804],'ramat-gan',2005,'dash'],
+             ['home-13','משרד',[32.086,34.804],'ramat-gan',2010,'dash']];
   const inRing = (x, y, r) => { let c = false; for(let i = 0, j = r.length - 1; i < r.length; j = i++){ const [xi, yi] = r[i], [xj, yj] = r[j];
     if((yi > y) !== (yj > y) && x < (xj - xi)*(y - yi)/(yj - yi) + xi) c = !c; } return c; };
   const inFeat = (ll, f) => { const g = f.geometry || f, P = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; return P.some(p => inRing(ll[1], ll[0], p[0])); };
-  window.ADDR_MEM = new Set();
-  A.forEach(([pl, name, ll, area, yr], i) => {
+  window.ADDR_MEM = new Set(); window.ADDR_HIDE = new Set();
+  const used = new Set(Object.values(MEM).map(m => m.place)), n = {diag:0, dash:0};
+  A.forEach(([pl, name, ll, area, yr, fam]) => {
+    if(used.has(pl)) ADDR_HIDE.add((fam === 'diag' ? 'y' : 'i') + (n[fam] + 1));   // overlaps a memory: colour only, no circle
     if(!PLACES[pl]) PLACES[pl] = {name, ll, city:'ta', area};
-    const mid = 'y' + (i + 1); MEM[mid] = {place:pl, mat:null}; YEAR[mid] = yr; T2[mid] = ['diag']; ADDR_MEM.add(mid);
+    const mid = (fam === 'diag' ? 'y' : 'i') + (++n[fam]); MEM[mid] = {place:pl, mat:null}; YEAR[mid] = yr; T2[mid] = [fam]; ADDR_MEM.add(mid);
     if(typeof HOODS !== 'undefined' && typeof HOOD_OF !== 'undefined' && !HOOD_OF[pl] && /^tlv/.test(PLACES[pl].area))
       for(const h in HOODS) if(inFeat(PLACES[pl].ll, HOODS[h])){ HOOD_OF[pl] = h; break; }
   });

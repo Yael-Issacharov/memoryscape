@@ -20,6 +20,8 @@
     const all = typeof markers !== 'undefined' ? markers : [], ADDR = window.ADDR_MEM || new Set();
     // Yael's own homes (24/11): a small empty white circle — no number, no card, not in the key
     for(const mk of all) if(ADDR.has(mk.memId)){ const el = mk.getElement() && mk.getElement().querySelector('.mem'); if(el) el.classList.add('mem-addr'); mk.off('click'); }
+    // an address on a place that already has a memory (Klay 8): its colour counts, but no second circle (Yael 26/11)
+    for(const mk of all) if(window.ADDR_HIDE && ADDR_HIDE.has(mk.memId) && mk.getElement()) mk.getElement().style.display = 'none';
     const ms = all.filter(mk => !ADDR.has(mk.memId));
     const NAME = pl => (typeof PLACE_EN !== 'undefined' && PLACE_EN[pl]) || PLACES[pl].name;
     // Yael 24/11: "keep the remaining memories' numbers as they are, don't renumber" → numbers are FIXED (window.MEM_NUM,
