@@ -7,6 +7,11 @@
     .mem{width:12px!important;height:12px!important;border-radius:50%;background:#fff!important;outline:none!important;border:.75px solid #111;
       display:grid!important;place-items:center;overflow:visible!important}
     .mem img{display:none!important}
+    /* Yael 26/11: no place name / address on hover — a small square with the photo instead (above the circle) */
+    .mem-label{display:none!important}
+    .mem-icon .mem:not(.mem-addr) img{display:block!important;position:absolute;left:50%;bottom:calc(100% + 6px);width:64px!important;height:64px!important;
+      object-fit:cover;transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity .18s ease;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.28);background:#eee}
+    .mem-icon:hover .mem:not(.mem-addr) img,.mem-icon:focus-visible .mem:not(.mem-addr) img{opacity:1}
     .mem::after{content:attr(data-n);font:500 6.5px/1 Inter, system-ui, sans-serif;color:#111;letter-spacing:0}
     .atlas-key{display:grid;grid-template-columns:repeat(3, 1fr);gap:3px 12px;margin-top:16px;font-size:8.5px;line-height:1.25;letter-spacing:0;color:#111}
     .atlas-key span{display:grid;grid-template-columns:auto 1fr;gap:6px}
@@ -22,6 +27,7 @@
     for(const mk of all) if(ADDR.has(mk.memId)){ const el = mk.getElement() && mk.getElement().querySelector('.mem'); if(el) el.classList.add('mem-addr'); mk.off('click'); }
     // an address on a place that already has a memory (Klay 8): its colour counts, but no second circle (Yael 26/11)
     for(const mk of all) if(window.ADDR_HIDE && ADDR_HIDE.has(mk.memId) && mk.getElement()) mk.getElement().style.display = 'none';
+    for(const mk of all){ const e = mk.getElement(); if(e) e.removeAttribute('title'); }   // no native tooltip with the place / address
     const ms = all.filter(mk => !ADDR.has(mk.memId));
     const NAME = pl => (typeof PLACE_EN !== 'undefined' && PLACE_EN[pl]) || PLACES[pl].name;
     // Yael 24/11: "keep the remaining memories' numbers as they are, don't renumber" → numbers are FIXED (window.MEM_NUM,
