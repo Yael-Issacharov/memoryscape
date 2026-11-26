@@ -9,6 +9,12 @@
     .mem img{display:none!important}
     /* Yael 26/11: no place name / address on hover — a small square with the photo instead (above the circle) */
     .mem-label{display:none!important}
+    /* Yael 26/11: the open card — its map number before the year; all card text 25% smaller (15 → 11.25, 13 → 9.75) */
+    #v4mem .v4-when{font-size:11.25px} #v4mem .v4-row>span{font-size:9.75px} #v4mem .v4-row>div{font-size:11.25px}
+    #v4mem .v4-text{font-size:11.25px} @media (max-width:760px){ #v4mem .v4-text{font-size:10.5px} }
+    /* Yael 26/11: halved — heading → text gap 24 → 12, the margins round the photo (card padding 26 → 13, photo → heading 22 → 11), the ✕ 30 → 15 (icon 24 → 12, inset 6 → 3) */
+    #v4mem{padding:13px!important;gap:11px!important} #v4mem .v4-info{gap:12px}
+    #v4mem .v4-img.photo .v4-x{width:15px;height:15px;left:3px;top:3px} #v4mem .v4-x img{width:12px;height:12px}
     .mem-icon .mem:not(.mem-addr) img{display:block!important;position:absolute;left:50%;bottom:calc(100% + 6px);width:64px!important;height:64px!important;
       object-fit:cover;transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity .18s ease;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.28);background:#eee}
     .mem-icon:hover .mem:not(.mem-addr) img,.mem-icon:focus-visible .mem:not(.mem-addr) img{opacity:1}
@@ -37,6 +43,15 @@
     const auto = ms.filter(mk => !FIX[mk.memId]).sort((a, b) => PLACES[MEM[b.memId].place].ll[0] - PLACES[MEM[a.memId].place].ll[0]);
     const num = {}; for(const mk of ms) num[mk.memId] = FIX[mk.memId] || 0; for(const mk of auto) num[mk.memId] = ++next;
     for(const mk of ms){ const el = mk.getElement() && mk.getElement().querySelector('.mem'); if(el) el.dataset.n = num[mk.memId]; }
+    // the open card shows the memory's number before its year (Yael 26/11): "3 ▪ 1963 ▪ Hatikva"
+    if(typeof openPhoto === 'function'){ const _open = openPhoto;
+      openPhoto = function(id){ const r = _open.apply(this, arguments); const yr = document.getElementById('v4yr');
+        if(yr && num[id]){ let n = document.getElementById('v4num');
+          if(!n){ n = document.createElement('span'); n.id = 'v4num'; yr.before(n, document.createElement('i')); }
+          n.textContent = num[id]; n.hidden = false; n.nextElementSibling.hidden = false; }
+        else { const n = document.getElementById('v4num'); if(n){ n.hidden = true; n.nextElementSibling.hidden = true; } }
+        return r; };
+      for(const mk of ms){ mk.off('click'); mk.on('click', () => openPhoto(mk.memId)); } }
     // key: one line per place, its numbers as ranges (Hatikva: 15, 23–25)
     const byPlace = {}; for(const mk of ms){ const pl = MEM[mk.memId].place; (byPlace[pl] = byPlace[pl] || []).push(num[mk.memId]); }
     const ranges = ns => { ns.sort((a, b) => a - b); const out = []; for(let i = 0; i < ns.length; i++){ let j = i; while(j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(i === j ? '' + ns[i] : ns[i] + '–' + ns[j]); i = j; } return out.join(', '); };
