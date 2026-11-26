@@ -9,9 +9,11 @@
     .mem img{display:none!important}
     /* Yael 26/11: no place name / address on hover — a small square with the photo instead (above the circle) */
     .mem-label{display:none!important}
+    /* Yael 26/11: 12 px ("Whose memory") is the SMALLEST text on the site — key 8.5, card text 11.25, labels 9.75, map credits 10.5 → 12 */
+    .leaflet-control-attribution{font-size:12px!important}
     /* Yael 26/11: the open card — its map number before the year; all card text 25% smaller (15 → 11.25, 13 → 9.75); then the heading (number · year · place) +25% → 14 px */
-    #v4mem .v4-when{font-size:14px} #v4mem .v4-row>span{font-size:9.75px} #v4mem .v4-row>div{font-size:11.25px}
-    #v4mem .v4-text{font-size:11.25px} @media (max-width:760px){ #v4mem .v4-text{font-size:10.5px} }
+    #v4mem .v4-when{font-size:14px} #v4mem .v4-row>span{font-size:12px} #v4mem .v4-row>div{font-size:12px}
+    #v4mem .v4-text{font-size:12px}
     /* Yael 26/11: halved — heading → text gap 24 → 12, the margins round the photo (card padding 26 → 13, photo → heading 22 → 11), the ✕ 30 → 15 (icon 24 → 12, inset 6 → 3) */
     #v4mem{padding:13px!important;gap:11px!important} #v4mem .v4-info{gap:12px}
     /* Yael 26/11: the key stays under an open card, so the card has less room — the PHOTO gives way first (189 px down to 60), the
@@ -22,7 +24,7 @@
       object-fit:cover;transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity .18s ease;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.28);background:#eee}
     .mem-icon:hover .mem:not(.mem-addr) img,.mem-icon:focus-visible .mem:not(.mem-addr) img{opacity:1}
     .mem::after{content:attr(data-n);font:500 6.5px/1 Inter, system-ui, sans-serif;color:#111;letter-spacing:0}
-    .atlas-key{display:grid;grid-template-columns:repeat(3, 1fr);gap:3px 12px;margin-top:16px;font-size:8.5px;line-height:1.25;letter-spacing:0;color:#111}
+    .atlas-key{display:grid;grid-template-columns:repeat(3, 1fr);gap:4px 12px;margin-top:16px;font-size:12px;line-height:1.25;letter-spacing:0;color:#111}
     .atlas-key span{display:grid;grid-template-columns:auto 1fr;gap:6px}
     .atlas-key b{font-weight:500}
     .dot{border-radius:50%;background:#fff!important;border:1px solid #111;outline:none!important}

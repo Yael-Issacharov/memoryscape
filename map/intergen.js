@@ -57,7 +57,7 @@
     .ig-legend button i{width:26px;height:14px;border-radius:7px;background:#cfcfcf;position:relative;transition:background .2s}
     .ig-legend button i::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .2s}
     .ig-legend button.on i{background:#111} .ig-legend button.on i::after{left:14px}
-    .ig-row{display:flex;gap:10px;flex-wrap:wrap;color:#6a6a6a;font-size:11px} .ig-row span{display:flex;gap:5px;align-items:center}
+    .ig-row{display:flex;gap:10px;flex-wrap:wrap;color:#6a6a6a;font-size:12px} .ig-row span{display:flex;gap:5px;align-items:center}
   </style>`);
   const rgb = c => `rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
   const ringBg = g => { const k = bits(g);
