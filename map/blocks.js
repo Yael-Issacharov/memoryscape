@@ -23,7 +23,7 @@
   const CFG = window.BLOCKS || {unit:'blocks'}, q = new URLSearchParams(location.search);
   const UNIT = CFG.unit;
   const AREA = q.get('area') || CFG.area || 'hood';             // round 4: real neighbourhoods ('field' = the old blur)
-  let PAL = q.get('pal') || (CFG.unit === 'atlas' ? 'iy' : 'who');   // Yael 24/11 chose: atlas · Iftach × Yael · Atlas colours
+  let PAL = CFG.unit === 'atlas' ? 'iy' : (q.get('pal') || 'who');   // Yael 26/11: on the atlas Iftach × Yael is the ONLY option (round 8 frozen: blocks-v8.js)   // Yael 24/11 chose: atlas · Iftach × Yael · Atlas colours
   const hex = h => [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16));
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v)*t);
   const TH = .08;
@@ -400,19 +400,35 @@
     const units = []   // round 3: blocks + grid; then the atlas
       .map(([u, l]) => `<a href="${u}.html?pal=${PAL}&col=${SET}" style="color:${u === UNIT ? '#111' : '#9a9a9a'};text-decoration:none">${l}</a>`).join(' · ');
     return `<div style="display:flex;flex-direction:column;gap:8px;font-size:12px;width:100%">
-      <div style="display:flex;gap:10px">${tab('who','Who × how much')}${tab('iy','Iftach × Yael')}${tab('three','Three')}</div>
-      ${body}${window.INTERGEN ? INTERGEN.legend() : ''}${window.ATLAS_SIGNS || ''}<div style="font-size:11px">${units}</div></div>`;
+      ${UNIT === 'atlas'
+        // Yael 26/11: "Whose memory" stays on the left, the chart moves to the right (round 9 frozen: blocks-v9.js)
+        ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><span style="color:#111">Whose<br>memory</span><div style="display:flex;flex-direction:column;gap:8px">${body}</div></div>`
+        : `<div style="display:flex;gap:10px">${tab('who','Who × how much') + tab('iy','Iftach × Yael') + tab('three','Three')}</div>${body}`}${window.INTERGEN ? INTERGEN.legend() : ''}${window.ATLAS_SIGNS || ''}<div style="font-size:11px">${units}</div></div>`;
   }
   addEventListener('load', () => {
     const lg = document.querySelector('.v4-legend'); if(!lg) return;
     lg.style.height = 'auto'; lg.style.width = '300px';
     const scaleRow = lg.lastElementChild && lg.lastElementChild.querySelector('#sclB') ? lg.lastElementChild : null;
-    const draw = () => { lg.innerHTML = legendHTML(); if(scaleRow) lg.appendChild(scaleRow);
-      lg.querySelectorAll('[data-pal]').forEach(a => a.onclick = e => { e.preventDefault(); PAL = a.dataset.pal;
+    // Yael 26/11: on the atlas the whole key moves to the LEFT column, into the empty space above the timeline; only the scale and
+    // the north arrow stay bottom-right. While a memory card is open the key steps aside (the card needs the column).
+    let T = lg;
+    const left = document.querySelector('.v4-left'), time = document.querySelector('.v4-time');
+    if(UNIT === 'atlas' && left && time && scaleRow){
+      T = document.createElement('div'); T.className = 'card v4-key'; left.insertBefore(T, time);
+      lg.style.width = 'auto';
+      document.head.insertAdjacentHTML('beforeend', '<style>.v4-key{flex:none;background:#fff;padding:22px 26px;pointer-events:auto;margin-top:auto}'
+        + '.v4-key + .v4-time{margin-top:0!important} .v4-mem.on ~ .v4-key{display:none} .v4-mem.on ~ .v4-key + .v4-time{margin-top:auto!important}</style>');
+    }
+    // phones: no room for a separate scale card — the scale + north go to the bottom of the key card
+    const phone = () => innerWidth <= 760;
+    const place = () => { if(!scaleRow || T === lg) return; if(phone()){ T.appendChild(scaleRow); lg.style.display = 'none'; } else { lg.innerHTML = ''; lg.appendChild(scaleRow); lg.style.display = ''; } };
+    addEventListener('resize', place);
+    const draw = () => { T.innerHTML = legendHTML(); if(scaleRow){ if(T === lg) lg.appendChild(scaleRow); else place(); }
+      T.querySelectorAll('[data-pal]').forEach(a => a.onclick = e => { e.preventDefault(); PAL = a.dataset.pal;
         const u = new URL(location.href); u.searchParams.set('pal', PAL); history.replaceState(null, '', u); draw(); schedule(); });
-      lg.querySelectorAll('[data-col]').forEach(a => a.onclick = e => { e.preventDefault(); SET = a.dataset.col; useSet();
+      T.querySelectorAll('[data-col]').forEach(a => a.onclick = e => { e.preventDefault(); SET = a.dataset.col; useSet();
         const u = new URL(location.href); u.searchParams.set('col', SET); history.replaceState(null, '', u); draw(); schedule(); });
-      lg.querySelectorAll('[data-ig]').forEach(a => a.onclick = e => { e.preventDefault(); INTERGEN.on = !INTERGEN.on; INTERGEN.apply && INTERGEN.apply(); draw(); schedule(); }); };
+      T.querySelectorAll('[data-ig]').forEach(a => a.onclick = e => { e.preventDefault(); INTERGEN.on = !INTERGEN.on; INTERGEN.apply && INTERGEN.apply(); draw(); schedule(); }); };
     draw();
     const hook = () => { const gl = window.STAINS_GL; if(!gl) return setTimeout(hook, 100); gl.on('idle', schedule); schedule(); };
     hook();

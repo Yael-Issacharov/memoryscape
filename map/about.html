@@ -35,13 +35,15 @@ figure{margin:0}
 figure img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#f2f2f2}
 figcaption{margin-top:6px;line-height:1.4}
 @media (max-width:600px){ .photos{grid-template-columns:repeat(2,1fr)} }
+.pages{position:absolute;left:66px;top:62px;display:flex;gap:16.5px;font:500 12.375px/1.4 "Inter",system-ui,sans-serif;letter-spacing:-.01em;text-transform:uppercase;transform-origin:0 0;z-index:5}
+.pages a{color:#9a9a9a;text-decoration:none}.pages a[aria-current]{color:#111}.pages a:not([aria-current]):hover{color:#111}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<script>addEventListener("DOMContentLoaded",()=>{const n=document.querySelector(".pages");const f=()=>{const ph=innerWidth<=760,K=ph?1:Math.min(innerWidth/1441,innerHeight/836);n.style.transform="scale("+K+")";n.style.left=(ph?42:66*K)+"px";n.style.top=(ph?38:62*K)+"px";};f();addEventListener("resize",f);});</script>
 </head>
 <body>
-<header>
-  <a class="caps" href="index.html">intergenerational map<br>of tel aviv</a>
-  <a class="caps" href="index.html">← map</a>
-</header>
+<nav class="pages" aria-label="Pages"><a href="index.html">Map</a><a href="about.html" aria-current="page">About the project</a></nav>
 
 <main>
   <p class="lead caps">about</p>
@@ -73,20 +75,10 @@ figcaption{margin-top:6px;line-height:1.4}
       <figure><img src="../questionnaire/img/mem/m15.jpg" alt="" loading="lazy"><figcaption><span class="caps">04</span> Hatikva · 1965</figcaption></figure>
       <figure><img src="../questionnaire/img/mem/m17.jpg" alt="" loading="lazy"><figcaption><span class="caps">05</span> Masada School, Givatayim · 1970</figcaption></figure>
       <figure><img src="../questionnaire/img/mem/m18.jpg" alt="" loading="lazy"><figcaption><span class="caps">06</span> ORT Givatayim · 1978</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m19.jpg" alt="" loading="lazy"><figcaption><span class="caps">07</span> Lebanon · 1982</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m20.jpg" alt="" loading="lazy"><figcaption><span class="caps">08</span> Old Technion, Hadar · 1984</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m03.jpg" alt="" loading="lazy"><figcaption><span class="caps">09</span> Wadi Shiach Orchard, Haifa · 1985</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m14.jpg" alt="" loading="lazy"><figcaption><span class="caps">10</span> Dan Caesarea · 1985</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m21.jpg" alt="" loading="lazy"><figcaption><span class="caps">11</span> Wadi Shiach Orchard, Haifa · 1986</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m22.jpg" alt="" loading="lazy"><figcaption><span class="caps">12</span> Supreme Court, Jerusalem · 1990</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m23.jpg" alt="" loading="lazy"><figcaption><span class="caps">13</span> Shefayim · 1992</figcaption></figure>
       <figure><img src="../questionnaire/img/mem/m07.jpg" alt="" loading="lazy"><figcaption><span class="caps">14</span> Ibn Gabirol · 1995</figcaption></figure>
       <figure><img src="../questionnaire/img/mem/m24.jpg" alt="" loading="lazy"><figcaption><span class="caps">15</span> Arlozorov 67, Ramat Gan · 1997</figcaption></figure>
       <figure><img src="../questionnaire/img/mem/m26.jpg" alt="" loading="lazy"><figcaption><span class="caps">16</span> Ramat Gan · 2000</figcaption></figure>
       <figure><img src="../questionnaire/img/mem/m01.jpg" alt="" loading="lazy"><figcaption><span class="caps">17</span> Ramat Gan · 2002</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m28.jpg" alt="" loading="lazy"><figcaption><span class="caps">18</span> Khiva, Uzbekistan · 2018</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m02.jpg" alt="" loading="lazy"><figcaption><span class="caps">19</span> Berlin · 2023</figcaption></figure>
-      <figure><img src="../questionnaire/img/mem/m27.jpg" alt="" loading="lazy"><figcaption><span class="caps">20</span> College of Management, Rishon LeZion · 2023</figcaption></figure>
       <figure><img src="../questionnaire/img/mem/m06.jpg" alt="" loading="lazy"><figcaption><span class="caps">21</span> Yarkon Park · 2025</figcaption></figure>
       <figure><img src="../questionnaire/img/mem/m09.jpg" alt="" loading="lazy"><figcaption><span class="caps">22</span> Klay 8, Givatayim · 2025</figcaption></figure>
       <figure><img src="../questionnaire/img/mem/m05.jpg" alt="" loading="lazy"><figcaption><span class="caps">23</span> Yaavetz 2A · 2025</figcaption></figure>

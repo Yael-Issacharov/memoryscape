@@ -63,8 +63,13 @@
     const tryGo = () => { if(gl.isStyleLoaded()){ go(); if(gl.getPaintProperty('water_sea', 'fill-pattern')) return; } setTimeout(tryGo, 150); }; tryGo(); };
 
   document.head.insertAdjacentHTML('beforeend', `<style>
-    .v4-title h1{font-size:26px;line-height:1.08;letter-spacing:-.025em;font-weight:500}
-    .v4-title h1 .yr{color:#8c8c8c}
+    .v4-title h1{font-size:26px;line-height:1.3;letter-spacing:-.025em;font-weight:500}
+    .v4-title h1 .yr{color:#8c8c8c;display:inline-block;margin-top:4.5px}   /* Yael 26/11: title → years gap +50% (≈9 → 13.5 px) */
+    .v4-title h1 .nb{white-space:nowrap}   /* line height 1.08 → 1.3 (Yael 26/11) */
+    /* Yael 26/11: the Map · About links move INTO the title card, above the title, 25% smaller (15 → 11.25 px; gap 22 → 16.5) */
+    .v4-title .v4-nav{position:static!important;width:auto!important;height:auto!important;padding:0!important;margin:0 0 14px;background:none!important;
+      box-shadow:none!important;display:flex;gap:16.5px;font-size:12.375px!important;letter-spacing:-.01em;text-transform:uppercase!important}   /* Yael 26/11: all caps, +10% (11.25 → 12.375) */
+    body:not(.nav-in-title) .v4-nav{visibility:hidden}   /* no flash at the old top-right spot before it moves */   /* Yael 26/11: the title breaks before "of" or not at all — never a lone word */
   </style>`);
 
   // the atlas shades (same numbers as SETS.atlas in blocks.js): who across, how much up
@@ -76,7 +81,8 @@
     // title + years, as in the reference (the numbered circles + key: numbered.js)
     const yrs = Object.keys(MEM).map(k => +(typeof YEAR !== 'undefined' && YEAR[k])).filter(Boolean);
     const t = document.querySelector('.v4-title');
-    if(t){ t.querySelector('h1').innerHTML = `Intergenerational map of Tel-Aviv<br><span class="yr">${Math.min(...yrs)}–${Math.max(...yrs)}</span>`;
+    { const nav = document.querySelector('.v4-nav'); if(t && nav) t.prepend(nav); document.body.classList.add('nav-in-title'); }
+    if(t){ t.querySelector('h1').innerHTML = `Intergenerational map <span class="nb">of Tel-Aviv</span><br><span class="yr">${Math.min(...yrs)}–${Math.max(...yrs)}</span>`;
 }
   });
 })();

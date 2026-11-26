@@ -9,8 +9,8 @@
     .mem img{display:none!important}
     /* Yael 26/11: no place name / address on hover — a small square with the photo instead (above the circle) */
     .mem-label{display:none!important}
-    /* Yael 26/11: the open card — its map number before the year; all card text 25% smaller (15 → 11.25, 13 → 9.75) */
-    #v4mem .v4-when{font-size:11.25px} #v4mem .v4-row>span{font-size:9.75px} #v4mem .v4-row>div{font-size:11.25px}
+    /* Yael 26/11: the open card — its map number before the year; all card text 25% smaller (15 → 11.25, 13 → 9.75); then the heading (number · year · place) +25% → 14 px */
+    #v4mem .v4-when{font-size:14px} #v4mem .v4-row>span{font-size:9.75px} #v4mem .v4-row>div{font-size:11.25px}
     #v4mem .v4-text{font-size:11.25px} @media (max-width:760px){ #v4mem .v4-text{font-size:10.5px} }
     /* Yael 26/11: halved — heading → text gap 24 → 12, the margins round the photo (card padding 26 → 13, photo → heading 22 → 11), the ✕ 30 → 15 (icon 24 → 12, inset 6 → 3) */
     #v4mem{padding:13px!important;gap:11px!important} #v4mem .v4-info{gap:12px}

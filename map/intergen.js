@@ -103,7 +103,7 @@
       ? G.map(o => `<span><i style="display:block;width:10px;height:10px;background:${rgb(o.col)}"></i>${o.name}</span>`).join('')
       : G.map(o => `<span><svg width="22" height="6"><line x1="1" y1="3" x2="21" y2="3" stroke="#1b1b2e" stroke-width="1.3" stroke-dasharray="${o.dash}" stroke-linecap="round"/></svg>${o.name}</span>`).join('');
     const opts = [['a','Layer'],['b','Prism'],['c','Threads']].map(([m, l]) => `<a href="intergen-${m}.html" style="color:${m === IG.mode ? '#111' : '#9a9a9a'};text-decoration:none">${l}</a>`).join(' · ');
-    return `<div class="ig-legend"><button data-ig class="${IG.on ? 'on' : ''}"><i></i>Between generations</button>
+    return `<div class="ig-legend"><button data-ig class="${IG.on ? 'on' : ''}"><i></i>Intergenerational memories</button>
       ${IG.on ? `<div class="ig-row">${key}</div>` : ''}${IG.choose === false ? '' : `<div class="ig-row">${opts}</div>`}</div>`;
   };
   addEventListener('load', () => setTimeout(IG.apply, 50));   // Yael 26/11 chose A (Layer): on the atlas it is a button, off until pressed (choose:false hides the A·B·C switch)

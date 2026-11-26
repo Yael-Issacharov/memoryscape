@@ -324,11 +324,11 @@ body.paper .tiles-bare{opacity:1!important;filter:none!important}   /* watercolo
 <script src="hoods.js?v=1"></script>
 <script>window.BLOCKS = {unit:"atlas"};</script>
 <script src="stains.js?v=14"></script>
-<script src="numbered.js?v=7"></script>
-<script src="atlas.js?v=6"></script>
+<script src="numbered.js?v=8"></script>
+<script src="atlas.js?v=11"></script>
 <script>window.INTERGEN = {mode:'a', on:false, choose:false};</script>
-<script src="intergen.js?v=6"></script>
-<script src="blocks.js?v=32"></script>
+<script src="intergen.js?v=7"></script>
+<script src="blocks.js?v=39"></script>
 <script src="https://unpkg.com/d3-array@3.2.4/dist/d3-array.min.js"></script>
 <script src="https://unpkg.com/d3-contour@4.0.2/dist/d3-contour.min.js"></script>
 <script>
@@ -466,6 +466,9 @@ const MAT_NAME = {'gold-tile':'מרצפת זהב','sidewalk':'מדרכה','paint
 /*EDITS>*/ (function(){   // Yael 24/11 — memory edits (numbers = the map's numbers on 24/11)
   window.MEM_NUM = {m13:1,m12:2,m04:3,m15:4,m17:5,m18:6,m19:7,m20:8,m03:9,m14:10,m21:11,m22:12,m23:13,m07:14,m24:15,m26:16,m01:17,m28:18,m02:19,m27:20,m06:21,m09:22,m05:23,m10:24,m08:25};   // Yael 26/11: CHRONOLOGICAL (oldest = 1); before: m02:1 … m22:27 by place   // fixed: never renumber
   for(const mid of ['m29', 'm11']){ delete MEM[mid]; delete YEAR[mid]; delete T2[mid]; }   // 13 Kaplan 2023 · 22 Hatikva 1948: removed
+  // Yael 26/11: only memories in Tel Aviv, Ramat Gan or Givatayim — removed: 7 Lebanon, 8 Old Technion (Haifa), 9 + 11 Wadi Shiach (Haifa),
+  // 10 Dan Caesarea, 12 Supreme Court (Jerusalem), 13 Shefayim, 18 Khiva, 19 Berlin, 20 College of Management (Rishon LeZion). Numbers kept.
+  for(const mid of ['m19','m20','m03','m21','m14','m22','m23','m28','m02','m27']){ delete MEM[mid]; delete YEAR[mid]; delete T2[mid]; }
   MEM.m04.place = 'hatikva';        // 15: Kerem HaTeimanim → Hatikva (card: 15 · שכונת התקווה · 1963; text unchanged)
   YEAR.m12 = 1960;                  // 23: year unknown → 1960
 })(); /*<EDITS*/
