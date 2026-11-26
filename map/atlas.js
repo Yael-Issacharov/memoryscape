@@ -17,8 +17,8 @@
              road:'#f0cf3c', motor:'#e6bf24', rail:'#b29a3c', minor:'#f6f6f6', pink:'#ff2f5c'};
   window.ATLAS = C;
   // the map's own signs — the shared legend (blocks.js) shows them under its palette switches
-  const srow = (sw, label) => `<div style="display:flex;align-items:center;gap:10px;font-size:12px">${sw}${label}</div>`;
-  window.ATLAS_SIGNS = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px">
+  const srow = (sw, label) => `<div style="display:flex;align-items:center;gap:6px;font-size:12px">${sw.replace(/width:18px/, 'width:14px')}${label}</div>`;
+  window.ATLAS_SIGNS = `<div style="display:flex;flex-wrap:wrap;gap:4px 14px">   <!-- Yael 26/11: one row (legend 30% smaller) -->
     ${srow(`<i style="display:block;width:18px;height:0;border-top:2px solid ${C.road}"></i>`, 'Main roads')}
     ${srow(`<i style="display:block;width:18px;height:0;border-top:2px dashed ${C.road};outline:1px solid ${C.rail};outline-offset:-1px"></i>`, 'Rail')}
     ${srow(`<i style="display:block;width:18px;height:10px;background:${C.sage}"></i>`, 'Parks')}

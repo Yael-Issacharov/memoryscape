@@ -25,7 +25,9 @@
     .mem-icon:hover .mem:not(.mem-addr) img,.mem-icon:focus-visible .mem:not(.mem-addr) img{opacity:1}
     .mem::after{content:attr(data-n);font:500 6.5px/1 Inter, system-ui, sans-serif;color:#111;letter-spacing:0}
     .atlas-key{display:grid;grid-template-columns:repeat(3, 1fr);gap:4px 12px;margin-top:16px;font-size:12px;line-height:1.25;letter-spacing:0;color:#111}
-    .atlas-key span{display:grid;grid-template-columns:auto 1fr;gap:6px}
+    .atlas-key span{display:grid;grid-template-columns:auto 1fr;gap:6px} .atlas-key[hidden]{display:none}
+    .key-toggle{all:unset;cursor:pointer;display:inline-flex;gap:6px;margin-top:14px;font:500 12px/1.3 Inter, system-ui, sans-serif;color:#8a8a8a;pointer-events:auto}
+    .key-toggle:hover{color:#111} .key-toggle span{display:inline-block;width:10px}
     .atlas-key b{font-weight:500}
     .dot{border-radius:50%;background:#fff!important;border:1px solid #111;outline:none!important}
     .mem.mem-addr{width:8px!important;height:8px!important;border:1px solid #111;background:#fff!important}
@@ -51,6 +53,7 @@
     // the open card shows the memory's number before its year (Yael 26/11): "3 ▪ 1963 ▪ Hatikva"
     if(typeof openPhoto === 'function'){ const _open = openPhoto;
       openPhoto = function(id){ const r = _open.apply(this, arguments); const yr = document.getElementById('v4yr');
+        const kb = document.querySelector('.key-toggle'); if(kb && kb.getAttribute('aria-expanded') === 'true') kb.click();   // the card needs the room: fold the place list
         if(yr && num[id]){ let n = document.getElementById('v4num');
           if(!n){ n = document.createElement('span'); n.id = 'v4num'; yr.before(n, document.createElement('i')); }
           n.textContent = num[id]; n.hidden = false; n.nextElementSibling.hidden = false; }
@@ -62,6 +65,9 @@
     const ranges = ns => { ns.sort((a, b) => a - b); const out = []; for(let i = 0; i < ns.length; i++){ let j = i; while(j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++; out.push(i === j ? '' + ns[i] : ns[i] + '–' + ns[j]); i = j; } return out.join(', '); };
     const key = Object.entries(byPlace).sort((a, b) => Math.min(...a[1]) - Math.min(...b[1])).map(([pl, ns]) => `<span><b>${ranges(ns)}</b>${NAME(pl)}</span>`);
     const t = document.querySelector('.v4-title');
-    if(t) t.insertAdjacentHTML('beforeend', `<div class="atlas-key">${key.join('')}</div>`);
+    // Yael 26/11: the place list is COLLAPSIBLE, folded by default (it squeezed the memory card on large screens)
+    if(t){ t.insertAdjacentHTML('beforeend', `<button class="key-toggle" aria-expanded="false">Places <span>+</span></button><div class="atlas-key" hidden>${key.join('')}</div>`);
+      const b = t.querySelector('.key-toggle'), k = t.querySelector('.atlas-key');
+      b.onclick = () => { const open = k.hidden; k.hidden = !open; b.setAttribute('aria-expanded', open); b.querySelector('span').textContent = open ? '−' : '+'; }; }
   });
 })();

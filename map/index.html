@@ -324,11 +324,11 @@ body.paper .tiles-bare{opacity:1!important;filter:none!important}   /* watercolo
 <script src="hoods.js?v=1"></script>
 <script>window.BLOCKS = {unit:"atlas"};</script>
 <script src="stains.js?v=14"></script>
-<script src="numbered.js?v=10"></script>
-<script src="atlas.js?v=12"></script>
+<script src="numbered.js?v=12"></script>
+<script src="atlas.js?v=13"></script>
 <script>window.INTERGEN = {mode:'a', on:false, choose:false};</script>
 <script src="intergen.js?v=8"></script>
-<script src="blocks.js?v=40"></script>
+<script src="blocks.js?v=42"></script>
 <script src="https://unpkg.com/d3-array@3.2.4/dist/d3-array.min.js"></script>
 <script src="https://unpkg.com/d3-contour@4.0.2/dist/d3-contour.min.js"></script>
 <script>
@@ -1075,7 +1075,7 @@ fetch('../palettes.json').then(r=>r.json()).then(p=>{ PAL=p; }).catch(()=>{}).fi
 
 /* ════ v4 interface logic (Yael 22/11) ════ */
 // English place names for the card (the map's own labels stay Hebrew)
-const PLACE_EN = {'hatachtit':'Hatachtit Café','wadi-shiach-orchard':'Wadi Shiach Orchard, Haifa','yarkon-park':'Yarkon Park','klay-8-givatayim':'Klay 8, Givatayim',
+const PLACE_EN = {'hatachtit':'Hatachtit Café','wadi-shiach-orchard':'Wadi Shiach Orchard, Haifa','yarkon-park':'Yarkon Park','klay-8-givatayim':'Kalay 8, Givatayim',
   'yaavetz-2a':'Yaavetz 2A','matalon-70':'Matalon 70','shalom-tower':'Shalom Tower','hatikva':'Hatikva','ibn-gabirol':'Ibn Gabirol','ramat-gan':'Ramat Gan','berlin':'Berlin',
   'masada-school':'Masada School, Givatayim','ort-givatayim':'ORT Givatayim','lebanon':'Lebanon','technion-hadar':'Old Technion, Hadar','supreme-court':'Supreme Court, Jerusalem',
   'shefayim':'Shefayim','arlozorov-67':'Arlozorov 67, Ramat Gan','dan-caesarea':'Dan Caesarea','minhal':'College of Management, Rishon LeZion',

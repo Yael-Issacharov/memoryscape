@@ -385,13 +385,14 @@
     let body = '';
     if(PAL === 'who'){
       const rows = [3,2,1,0].map(k => `<div style="display:flex;gap:2px">${[0,.5,1,1.5,2].map(p => sw(mix(GREY, p <= 1 ? mix(WHO[0], WHO[1], p) : mix(WHO[1], WHO[2], p - 1), DEPTH[k]), 22, 12)).join('')}</div>`).join('');
-      body = `<div style="display:flex;gap:8px;align-items:stretch"><div style="display:flex;flex-direction:column;gap:2px">${rows}</div><div style="writing-mode:vertical-rl;transform:rotate(180deg);color:#8a8a8a">more →</div></div>
+      body = `<div style="display:flex;gap:8px;align-items:stretch"><div style="display:flex;flex-direction:column;gap:${SW[2]}px">${rows}</div><div style="writing-mode:vertical-rl;transform:rotate(180deg);color:#8a8a8a">more →</div></div>
         <div style="display:flex;justify-content:space-between;width:118px;color:#8a8a8a"><span>Rashi</span><span>Iftach</span><span>Yael</span></div>`;
     } else if(PAL === 'iy'){
-      const rows = [4,3,2,1,0].map(y => `<div style="display:flex;gap:2px">${[4,3,2,1,0].map(x => sw(mix(mix(IY.c00, IY.c10, x/4), mix(IY.c01, IY.c11, x/4), y/4), 18, 12)).join('')}</div>`).join('');
+      const SW = UNIT === 'atlas' ? [14, 9, 1.5] : [18, 12, 2];   // Yael 26/11: the atlas legend 30% smaller
+      const rows = [4,3,2,1,0].map(y => `<div style="display:flex;gap:${SW[2]}px">${[4,3,2,1,0].map(x => sw(mix(mix(IY.c00, IY.c10, x/4), mix(IY.c01, IY.c11, x/4), y/4), SW[0], SW[1])).join('')}</div>`).join('');
       body = `<div style="display:flex;gap:8px;align-items:stretch"><div style="display:flex;flex-direction:column;gap:2px">${rows}</div><div style="writing-mode:vertical-rl;transform:rotate(180deg);color:#8a8a8a">Yael →</div>
-        <div style="display:flex;flex-direction:column;justify-content:flex-end;gap:4px">${sw(IY.c00, 18, 12, true)}<span>Rashi</span></div></div>
-        <div style="color:#8a8a8a;width:98px;text-align:right">← Iftach</div>`;
+        <div style="display:flex;flex-direction:column;justify-content:flex-end;gap:4px">${sw(IY.c00, SW[0], SW[1], true)}<span>Rashi</span></div></div>
+        <div style="color:#8a8a8a;width:${5*SW[0] + 4*SW[2]}px;text-align:right">← Iftach</div>`;
     } else {
       body = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px">${[1,2,4,3,5,6,7].map(b => `<span style="display:flex;gap:6px;align-items:center">${sw(T3[b])}${NAMES[b]}</span>`).join('')}</div>`;
     }
@@ -399,10 +400,10 @@
     const ctab = id => `<a href="#" data-col="${id}" style="color:${SET === id ? '#111' : '#9a9a9a'};text-decoration:none">${SETS[id].label}</a>`;
     const units = []   // round 3: blocks + grid; then the atlas
       .map(([u, l]) => `<a href="${u}.html?pal=${PAL}&col=${SET}" style="color:${u === UNIT ? '#111' : '#9a9a9a'};text-decoration:none">${l}</a>`).join(' · ');
-    return `<div style="display:flex;flex-direction:column;gap:8px;font-size:12px;width:100%">
+    return `<div style="display:flex;flex-direction:column;gap:${UNIT === 'atlas' ? 4 : 8}px;font-size:12px;width:100%">
       ${UNIT === 'atlas'
         // Yael 26/11: "Whose memory" stays on the left, the chart moves to the right (round 9 frozen: blocks-v9.js)
-        ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><span style="color:#111">Whose<br>memory</span><div style="display:flex;flex-direction:column;gap:8px">${body}</div></div>`
+        ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><span style="color:#111">Whose<br>memory</span><div style="display:flex;flex-direction:column;gap:2px">${body}</div></div>`
         : `<div style="display:flex;gap:10px">${tab('who','Who × how much') + tab('iy','Iftach × Yael') + tab('three','Three')}</div>${body}`}${window.INTERGEN ? INTERGEN.legend() : ''}${window.ATLAS_SIGNS || ''}<div style="font-size:11px">${units}</div></div>`;
   }
   addEventListener('load', () => {
@@ -416,7 +417,7 @@
     if(UNIT === 'atlas' && left && time && scaleRow){
       T = document.createElement('div'); T.className = 'card v4-key'; left.insertBefore(T, time);
       lg.style.width = 'auto';
-      document.head.insertAdjacentHTML('beforeend', '<style>.v4-key{flex:none;background:#fff;padding:22px 26px;pointer-events:auto;margin-top:auto}'
+      document.head.insertAdjacentHTML('beforeend', '<style>.v4-key{flex:none;background:#fff;padding:12px 14px;pointer-events:auto;margin-top:auto}'+ '.v4-key .ig-legend{gap:4px;padding-top:6px}'+ '.v4-time{height:68px!important} .v4-time .v4-year{left:14px!important;top:11px!important} .v4-time .base{left:14px!important;right:14px!important;top:46px!important}'+ '.v4-time .tick{top:40px!important} .v4-time .now{top:34px!important}'
         + '.v4-key + .v4-time{margin-top:0!important}</style>');
     }
     // phones: no room for a separate scale card — the scale + north go to the bottom of the key card
